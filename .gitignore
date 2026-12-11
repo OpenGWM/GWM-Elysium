@@ -1,0 +1,63 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Model weights, checkpoints & large media artifacts
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.mp4
+*.mov
+*.avi
+*.mkv
+checkpoints/
+weights/
+pretrained/
+outputs/
+results/
+wandb/
+runs/
+logs/
+*.log
+
+# Cache & temporary files
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+tmp/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Archives
+*.zip
+*.tar.gz
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

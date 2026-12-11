@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="218" viewBox="0 0 1160 218" role="img" aria-label="GWM-Elysium-v1 Four-Stage Progressive Training Pipeline">
+  <style>
+    text {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+    }
+    @keyframes dashFlow {
+      from { stroke-dashoffset: 28; }
+      to { stroke-dashoffset: 0; }
+    }
+    .flow-line {
+      stroke-dasharray: 6 8;
+      animation: dashFlow 1.2s linear infinite;
+    }
+    .flow-line-slow {
+      stroke-dasharray: 5 7;
+      animation: dashFlow 2.1s linear infinite;
+    }
+  </style>
+
+  <defs>
+    <marker id="arrTealTr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2DD4BF"/>
+    </marker>
+    <marker id="arrPurpleTr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A78BFA"/>
+    </marker>
+    <linearGradient id="dmdGradTr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#18132A"/>
+      <stop offset="100%" stop-color="#0F1824"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1160" height="218" rx="14" fill="#0C0E14" stroke="#27272A" stroke-width="1"/>
+
+  <path d="M 338 96 L 338 42 L 1018 42 L 1018 90" fill="none" stroke="#A78BFA" stroke-width="1.8" stroke-dasharray="5 7" class="flow-line-slow" marker-end="url(#arrPurpleTr)"/>
+  <rect x="536" y="27" width="286" height="28" rx="14" fill="#1A1530" stroke="#7564A6" stroke-width="1"/>
+  <text x="679" y="45" text-anchor="middle" fill="#EEE8F6" font-size="11.5" font-weight="600">Teacher: Multitask Foundation Model</text>
+
+  <g>
+    <rect x="18" y="96" width="160" height="100" rx="12" fill="#141824" stroke="#4C8DF6" stroke-opacity="0.55" stroke-width="1.2"/>
+    <text x="98" y="122" text-anchor="middle" fill="#94A3B8" font-size="10" class="mono">Base Backbone</text>
+    <text x="98" y="146" text-anchor="middle" fill="#F4F4F5" font-size="13.5" font-weight="600">Bidirectional</text>
+    <text x="98" y="167" text-anchor="middle" fill="#F4F4F5" font-size="13.5" font-weight="600">Model</text>
+  </g>
+
+  <line x1="178" y1="146" x2="242" y2="146" stroke="#2DD4BF" stroke-width="1.8" stroke-dasharray="6 8" class="flow-line" marker-end="url(#arrTealTr)"/>
+  <text x="210" y="122" text-anchor="middle" fill="#2DD4BF" font-size="9.5" class="mono">Multitask</text>
+  <text x="210" y="135" text-anchor="middle" fill="#2DD4BF" font-size="9.5" class="mono">Training</text>
+
+  <g>
+    <rect x="248" y="96" width="182" height="100" rx="12" fill="#121A2C" stroke="#0A55BD" stroke-width="1.4"/>
+    <text x="339" y="122" text-anchor="middle" fill="#60A5FA" font-size="10" class="mono">Stage 1 &#183; Teacher</text>
+    <text x="339" y="146" text-anchor="middle" fill="#DCE8F8" font-size="13" font-weight="600">Multitask Foundation</text>
+    <text x="339" y="167" text-anchor="middle" fill="#DCE8F8" font-size="13" font-weight="600">Model</text>
+  </g>
+
+  <line x1="430" y1="146" x2="474" y2="146" stroke="#2DD4BF" stroke-width="1.8" stroke-dasharray="6 8" class="flow-line" marker-end="url(#arrTealTr)"/>
+  <text x="452" y="135" text-anchor="middle" fill="#94A3B8" font-size="9.5" class="mono">Init</text>
+
+  <g>
+    <rect x="480" y="96" width="192" height="100" rx="12" fill="#0F1B1D" stroke="#087D72" stroke-opacity="0.85" stroke-width="1.3"/>
+    <text x="576" y="122" text-anchor="middle" fill="#2DD4BF" font-size="10" class="mono">Stage 2</text>
+    <text x="576" y="146" text-anchor="middle" fill="#DDF2EC" font-size="13" font-weight="600">Chunk-wise Causal</text>
+    <text x="576" y="167" text-anchor="middle" fill="#DDF2EC" font-size="13" font-weight="600">Teacher Forcing</text>
+  </g>
+
+  <line x1="672" y1="146" x2="706" y2="146" stroke="#2DD4BF" stroke-width="1.8" stroke-dasharray="6 8" class="flow-line" marker-end="url(#arrTealTr)"/>
+
+  <g>
+    <rect x="712" y="96" width="168" height="100" rx="12" fill="#0F1B1D" stroke="#087D72" stroke-opacity="0.85" stroke-width="1.3"/>
+    <text x="796" y="122" text-anchor="middle" fill="#2DD4BF" font-size="10" class="mono">Stage 3</text>
+    <text x="796" y="146" text-anchor="middle" fill="#DDF2EC" font-size="13" font-weight="600">Multi-event</text>
+    <text x="796" y="167" text-anchor="middle" fill="#DDF2EC" font-size="13" font-weight="600">Interleaving</text>
+  </g>
+
+  <line x1="880" y1="146" x2="914" y2="146" stroke="#2DD4BF" stroke-width="1.8" stroke-dasharray="6 8" class="flow-line" marker-end="url(#arrTealTr)"/>
+
+  <g>
+    <rect x="920" y="96" width="222" height="100" rx="12" fill="url(#dmdGradTr)" stroke="#A78BFA" stroke-width="1.5"/>
+    <text x="1031" y="122" text-anchor="middle" fill="#C4B5FD" font-size="10" class="mono">Stage 4 &#183; Few-Step Distill</text>
+    <text x="1031" y="146" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="600">Short- &amp; Long-horizon</text>
+    <text x="1031" y="167" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="600">SGF via DMD</text>
+  </g>
+</svg>
