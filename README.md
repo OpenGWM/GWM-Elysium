@@ -1,6 +1,8 @@
 <div align="center">
 
-<h1>GWM-Elysium</h1>
+<p>
+  <img src="assets/gwm-elysium-v1-title.png" alt="GWM-Elysium-v1" width="100%"/>
+</p>
 
 <p>
   <strong>GWM-Elysium-v1: An Agent-Driven Real-Time Streaming Interactive World Model</strong>
