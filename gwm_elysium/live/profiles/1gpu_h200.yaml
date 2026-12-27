@@ -1,0 +1,10 @@
+# Single-GPU Profile (1x H200 140 GiB) — In-process SP=1, zero NCCL
+# Optional prompt enhancement runs in a separate service.
+gpus: 1
+width: 832
+height: 480
+kv_window: 6
+decode: exact
+fp8: true
+graph: true
+refresh_chunks: 9

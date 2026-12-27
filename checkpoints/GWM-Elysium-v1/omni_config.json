@@ -1,0 +1,22 @@
+{
+  "audio": true,
+  "camera": false,
+  "max_packed_tokens": 262144,
+  "max_reference_tokens": 65536,
+  "ar": {
+    "train_mode": "sgf",
+    "num_denoising_steps": 4,
+    "chunk_latent_frames": 5,
+    "window_chunks": 8,
+    "sgf_final_step_size_scale": 0.5
+  },
+  "reference_geometry": {
+    "first_frame_reference_geometry": "target"
+  },
+  "data_processing": {
+    "text_event_chunk_latent_frames": 5,
+    "video_resolution_mode": "area",
+    "video_sample_size": 960,
+    "video_max_pixels": 1032192
+  }
+}

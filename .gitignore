@@ -27,7 +27,14 @@ env/
 *.mov
 *.avi
 *.mkv
-checkpoints/
+/checkpoints/*
+!/checkpoints/GWM-Elysium-v1/
+/checkpoints/GWM-Elysium-v1/*
+!/checkpoints/GWM-Elysium-v1/omni_config.json
+!/checkpoints/GWM-Elysium-v1/resolved_args.json
+/data/
+/models/
+/demo_assets/
 weights/
 pretrained/
 outputs/

@@ -1,0 +1,8 @@
+# Two nodes. GPU 0 encodes video, GPU 1 runs Qwen and decodes, GPUs 2–15 run the DiT.
+nodes: 2
+gpus: 16
+width: 1344
+height: 768
+kv_window: 8
+refresh_chunks: 9
+decode: exact

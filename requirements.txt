@@ -1,0 +1,8 @@
+# Reproducible starting point for a new environment. Install a matching CUDA build of PyTorch first.
+torch==2.8.0
+torchvision==0.23.0
+diffusers==0.35.2
+transformers==4.57.1
+huggingface-hub==0.36.0
+av==18.0.0
+-e .[inference,live]

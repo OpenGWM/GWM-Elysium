@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gwm-elysium"
+version = "0.2.1"
+description = "Four-step autoregressive audio-video generation, live editing, avatars and prompt rewriting with GWM-Elysium-v1"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "LICENSE-MiniMax-H3", "NOTICE"]
+readme = "README.md"
+dependencies = ["av>=14", "Pillow>=10"]
+
+[project.optional-dependencies]
+inference = [
+  "torch>=2.7", "torchvision>=0.22", "accelerate==1.12.0",
+  "diffusers>=0.35.2,<0.37", "transformers>=4.57.1,<4.58", "huggingface-hub>=0.34,<1",
+  "safetensors", "numpy", "opencv-python-headless",
+]
+live = ["gwm-elysium[inference]", "PyYAML>=6", "fastapi>=0.115", "pydantic>=2", "uvicorn[standard]>=0.30", "websockets>=12"]
+test = ["pytest", "httpx"]
+
+[project.scripts]
+gwm-elysium = "gwm_elysium.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["gwm_elysium*"]
+
+[tool.setuptools.package-data]
+gwm_elysium = ["pe/prompts/*.txt", "pe/prompts/*.md", "live/profiles/*.yaml", "live/web/*.html", "live/web/*.css", "live/web/*.js"]
+
+[tool.ruff]
+line-length = 120

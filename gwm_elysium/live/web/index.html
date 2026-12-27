@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GWM-Elysium-v1 · Live video editing</title>
+<link rel="stylesheet" href="static/stage.css">
+<link rel="stylesheet" href="static/editor.css">
+</head>
+<body>
+
+<!-- ── Top Compact Header Bar ── -->
+<header class="topbar">
+  <div class="brand-group">
+    <div class="brand-logo"><span class="brand-dot"></span>GWM-Elysium-v1</div>
+    <span class="pill ok" id="hdrStatus">Connecting...</span>
+    <span class="pill" id="hdrGpus">GPUs: -</span>
+    <span class="pill audio" id="hdrAudio">32 kHz Stereo AV</span>
+  </div>
+
+  <div class="ctl-group">
+    <select class="ctl-sel" id="sourceMode" hidden title="选择实时摄像头或服务器上的视频">
+      <option value="webcam">📷 实时摄像头</option>
+    </select>
+    <select class="ctl-sel" id="camSelect" title="选择摄像头设备">
+      <option value="">默认摄像头</option>
+    </select>
+    <select class="ctl-sel" id="sampleSelect" hidden title="服务器上的 MP4 文件"></select>
+    <button class="btn active" id="btnMirror" title="摄像头画面镜像翻转">🪞 镜像</button>
+    <select class="ctl-sel" id="uplinkSelect" title="摄像头上行清晰度档位（12fps 发帧 + 服务端 1:1 实时重采样到 24fps）">
+      <option value="960x540:0.78" selected>✨ 上行: 高清 540p 12fps (推荐)</option>
+      <option value="1280x720:0.78">💎 上行: 超清 720p 12fps (网速好)</option>
+      <option value="640x360:0.72">⚖️ 上行: 均衡 360p 12fps</option>
+      <option value="512x288:0.65">📶 上行: 省流 288p 12fps</option>
+    </select>
+
+    <select class="ctl-sel" id="resSelect" title="推理分辨率"></select>
+    <select class="ctl-sel" id="decodeSelect" title="视频解码器">
+      <option value="taeh3" id="optTaeh3" disabled>⚡ TAEH3</option>
+      <option value="exact">💎 Native 3D VAE Exact</option>
+      <option value="immediate">Native 0前瞻 (可能轻闪)</option>
+    </select>
+    <select class="ctl-sel" id="audioSelect" title="32 kHz 立体声音轨">
+      <option value="1">🔊 音视频同步</option>
+      <option value="0">🔇 仅视频</option>
+    </select>
+
+    <button class="btn primary" id="btnStart">▶ 开始</button>
+    <button class="btn danger" id="btnStop" disabled>⏹ 结束</button>
+    <button class="btn" id="btnSnap" disabled title="截取当前生成画面">📸 拍一张</button>
+    <button class="btn" id="btnDownload" disabled title="下载带立体声音轨的 MP4 录屏">💾 下载 MP4</button>
+    <button class="btn" id="btnReset" title="清除特效与参考图，还原原画">↺ 还原</button>
+  </div>
+</header>
+
+<!-- ── Main Side-by-Side Live Camera Stage ── -->
+<main class="stage-wrap">
+  <div class="pair">
+    <!-- Left: Live Camera / Sample Input -->
+    <div class="pane" id="inPane">
+      <span class="pane-label"><span class="live-dot" id="inDot"></span><span id="inTitle">📷 摄像头 · 你</span></span>
+      <video id="srcVideo" class="mirrored" autoplay muted playsinline loop></video>
+      <div class="click-dot" id="clickDot"></div>
+      <div class="stage-overlay" id="camPlaceholder">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" stroke-width="1.7">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <p>点击右侧「打开摄像头」即可开启实时交互</p>
+      </div>
+      <div class="pane-bottom-hint">
+        <span class="hint-chip" id="clickHint" hidden>点击画面可识别选中主体</span>
+      </div>
+    </div>
+
+    <!-- Right: Real-Time Audio-Visual Output -->
+    <div class="pane out-pane" id="outPane">
+      <span class="pane-label gen"><span class="live-dot" id="outDot"></span>实时音视频生成</span>
+      <div class="pane-top-right">
+        <span class="hud-pill" id="hudPerf">待机</span>
+        <span class="hud-pill" title="32 kHz 立体声音量电平">
+          <span class="vu-mini"><i id="vuFill"></i></span>
+          <span id="vuText">-- dB</span>
+        </span>
+        <button class="hud-btn warn" id="btnUnmute">🔇 点击开声</button>
+      </div>
+
+      <video id="outVideo" autoplay playsinline muted></video>
+      <div id="stageFlash"></div>
+
+      <div class="stage-loader" id="stageLoader">
+        <div id="loaderTxt">正在启动实时音视频流...</div>
+        <div class="loader-bar"><i></i></div>
+      </div>
+
+      <div class="stage-overlay" id="stageInvite">
+        <h2>站到镜头前 · 实时音视频世界重绘</h2>
+        <p>输入一条编辑指令，或上传参考图来更换衣服、背景和画风。摄像头只采集画面，环境音由模型生成。</p>
+        <div class="overlay-actions">
+          <button class="btn primary" id="btnBigCam">▶ 打开摄像头开始体验</button>
+          <button class="btn" id="btnBigSample" hidden>🎬 使用服务器视频</button>
+        </div>
+      </div>
+
+      <div class="pane-bottom-hint">
+        <span class="active-effect-badge" id="activeBadge">已选特效：🔥 头上燃起烈焰 (Head on Fire)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compact Status & Active Reference Chips Row -->
+  <div class="toast-line">
+    <span class="toast-msg" id="statusToast">就绪：点击下方任意特效 / 换装卡片，或点击「打开摄像头开始体验」</span>
+    <div class="active-refs-bar" id="activeRefsBar"></div>
+  </div>
+</main>
+
+<!-- ── Bottom Interactive Preset Deck & Visual Card Rail ── -->
+<section class="dock" id="dock">
+  <div class="deckbar">
+    <div class="cat-tabs" id="catTabs">
+      <button class="cat-tab on" data-cat="featured">✨ 精选</button>
+      <button class="cat-tab" data-cat="vfx">🔥 炫酷特效</button>
+      <button class="cat-tab" data-cat="wardrobe">👔 虚拟换装</button>
+      <button class="cat-tab" data-cat="scene">🌍 实时换背景</button>
+      <button class="cat-tab" data-cat="style">🎨 艺术风格</button>
+      <button class="cat-tab" data-cat="all">全部</button>
+    </div>
+
+    <div class="mode-seg" id="editModeSeg" title="单选覆盖：点卡片直接替换；叠加编辑：可同时叠穿汉服+火焰特效+背景">
+      <button type="button" data-stack="0" class="on">↻ 单选</button>
+      <button type="button" data-stack="1">＋ 叠加</button>
+    </div>
+
+    <form class="say-form" id="sayForm" autocomplete="off">
+      <input id="sayInput" maxlength="220" placeholder="说一句：头上冒出火焰特效 / 穿上青花汉服 / 背景换成下雨的东京街头..." />
+      <button type="submit" id="btnSayGo">生效</button>
+    </form>
+
+    <div class="up-wrap">
+      <button class="btn" id="btnUploadMenu" title="上传自定义参考图（支持换装/换背景/换风格）">＋ 上传参考图</button>
+      <div class="up-menu" id="uploadMenu" hidden>
+        <button type="button" data-role="clothing">👔 上传衣服（换装）</button>
+        <button type="button" data-role="background">🌍 上传场景（换背景）</button>
+        <button type="button" data-role="style">🎨 上传画风（风格）</button>
+        <button type="button" data-role="subject">✨ 上传角色 / 物体</button>
+      </div>
+      <input type="file" id="refFile" accept="image/*" hidden>
+    </div>
+
+    <button class="btn" id="btnDrawer" title="展开 AV Prompt 详情、音效微调与实时延迟监控">Prompt / 监控</button>
+    <button class="btn" id="btnExpandDock" title="展开多排案例墙">▲ 展开</button>
+  </div>
+
+  <div class="rail-wrap">
+    <div class="rail" id="presetRail"></div>
+    <button class="rail-arrow l" id="railLeft" aria-label="向左滚动">‹</button>
+    <button class="rail-arrow r" id="railRight" aria-label="向右滚动">›</button>
+  </div>
+</section>
+
+<!-- ── Collapsible Prompt Enhancer & Telemetry Drawer ── -->
+<aside class="drawer" id="peDrawer" hidden>
+  <div class="drawer-head">
+    <span>AV Prompt Studio &amp; 实时延迟监控</span>
+    <div class="drawer-tools">
+      <button class="btn" id="btnRefresh" disabled>刷新上下文</button>
+      <button class="btn" id="btnCloseDrawer">✕</button>
+    </div>
+  </div>
+
+  <div>
+    <label for="instructionBox">当前编辑指令（支持中英文）</label>
+    <textarea id="instructionBox" placeholder="输入自定义实时画面与声音编辑指令..."></textarea>
+  </div>
+
+  <div id="deferPeOption" hidden>
+    <label><input type="checkbox" id="deferPe"> 摄像头快速启动</label>
+    使用参考图时先套用本地模板，首帧显示后再增强提示词。定时编辑和预编译提示词不受影响。
+  </div>
+
+  <details>
+    <summary>定时编辑（启动前设置）</summary>
+    <label for="timedCues">每行写毫秒和英文指令。按生成视频时间向后对齐，0 毫秒会替换开场。同一块取最后一条，手动编辑优先。</label>
+    <textarea id="timedCues" placeholder="1000 Make the wall blue.&#10;4000 Turn the room into a garden."></textarea>
+    <div id="cueStatus">定时编辑使用本地模板。</div>
+  </details>
+
+  <div class="row2">
+    <div>
+      <label for="soundHint">声音提示（可选）</label>
+      <input type="text" id="soundHint" placeholder="e.g. roaring flames crackling">
+    </div>
+    <div>
+      <label for="musicHint">配乐提示（可选 · 默认 N/A 纯环境音）</label>
+      <input type="text" id="musicHint" placeholder="N/A">
+    </div>
+  </div>
+
+  <div class="drawer-actions">
+    <button class="btn" id="btnPePreview">预览 AV PE 提示词</button>
+    <button class="btn teal" id="btnApplyDrawer">应用并热切换</button>
+  </div>
+
+  <div class="pe-box">
+    <div class="sec-t">模型提示词</div>
+    <div id="peVisual">无参考图时直接使用编辑模板。上传参考图后可检查完整的六段式提示词。</div>
+    <div class="sec-t">声音描述</div>
+    <div id="peSound">-</div>
+  </div>
+
+  <div class="tel-grid">
+    <div class="tel-card"><div class="k">Chunk Period</div><div class="v" id="mPeriod">-</div></div>
+    <div class="tel-card"><div class="k">DiT (AV)</div><div class="v" id="mDit">-</div></div>
+    <div class="tel-card"><div class="k">条件编码 · Qwen3-VL</div><div class="v" id="mQwen">-</div></div>
+    <div class="tel-card"><div class="k">VAE Enc</div><div class="v" id="mEnc">-</div></div>
+    <div class="tel-card"><div class="k">Vid Dec</div><div class="v" id="mVdec">-</div></div>
+    <div class="tel-card"><div class="k">Aud Dec</div><div class="v" id="mAdec">-</div></div>
+    <div class="tel-card"><div class="k">Chunks</div><div class="v" id="mChunks">0</div></div>
+    <div class="tel-card"><div class="k">PE Mode</div><div class="v" id="mPe">-</div></div>
+  </div>
+</aside>
+
+<!-- Separate canvases so preview snapshots never clobber the live webcam uplink resolution -->
+<canvas id="uplinkCanvas" hidden></canvas>
+<canvas id="snapCanvas" hidden></canvas>
+
+<script type="module" src="static/app.js"></script>
+</body>
+</html>
