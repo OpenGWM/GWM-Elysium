@@ -137,7 +137,7 @@ Change an outfit, turn an office into a voxel world, interact with a conversatio
 **SII-GWM Team** — *General World Model Research Team, Shanghai Innovation Institute (SII)*
 
 - **Core Contributors**: Dianyi Wang<sup>†</sup>, Leheyi De, Shu Yao, Wenhan Wang, Wenhao Fan, Xiangzhao Hao, Xiaotian Yang, Zhiyue Zhao, Zhongyao Wang, Zongbao Zhang
-- **Contributors**: Bo Peng, Chaofan Ma, Ji Zhao, Junshu Pan, Qian Yu, Xianghao Yu, Xiong Geng, Xuehai Bai, Yan Hu, Yuanyang Yin, Yuhan Zhang, Ziyang Chu, Zongyang Qiu
+- **Contributors**: Bo Peng, Chaofan Ma, Ji Zhao, Junshu Pan, Qian Yu, Xianghao Yu, Gengxiong Zhuang, Xuehai Bai, Yan Hu, Yuanyang Yin, Yuhan Zhang, Ziyang Chu, Zongyang Qiu
 - **Advisors**: Huipeng Deng, Bin Fu, Qiaosheng Zhang, Kaipeng Zhang, Tong Wu<sup>†&#42;</sup>, Yu Qiao<sup>&#42;</sup>
 
 <em><sup>†</sup> Project Leads &nbsp;&nbsp;&middot;&nbsp;&nbsp; <sup>&#42;</sup> Corresponding Authors</em><br/>
