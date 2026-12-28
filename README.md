@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/fca3a170-6c67-404e-84af-87ab0804f604
 
 ## 🔥 News
 
-- `2026/12/28` 🚀 Follow the [GWM-Elysium-v1 checkpoint release](https://huggingface.co/OpenGWM/GWM-Elysium-v1) on Hugging Face. Version 0.2.2 updates the [Standalone Conditioning Planner](docs/rewriter.md) and fixes reference selection, timed edits and file replay.
+- `2026/12/28` 🚀 We're releasing the [**GWM-Elysium-v1 model checkpoints**](https://huggingface.co/OpenGWM/GWM-Elysium-v1) on Hugging Face. [Try it!](#quick-start)
 - `2026/12/27` Released the **inference and conditioning planner code** for GWM-Elysium-v1, including the browser demo, timed edits, conversational avatars, and benchmark replay.
 - `2026/12/12` Introduced GWM-Elysium-v1 and the [interactive demo gallery](https://opengwm.github.io/GWM-Elysium-v1/#demos).
 
@@ -155,9 +155,7 @@ export GWM_MODEL_ROOT="$PWD/weights/MiniMax-H3/Ref2VA"
 export CKPT="$PWD/checkpoints/GWM-Elysium-v1"
 ```
 
-Check the [GWM-Elysium-v1 file list](https://huggingface.co/OpenGWM/GWM-Elysium-v1/tree/main) for `lora_diffusion_pytorch_model.safetensors`. If only the model card and license files are visible, the adapter is not available for download yet. The [CPU example](#quick-start) works without it.
-
-Once the file is available, download it alongside the two JSON files in `$CKPT`.
+Download the [four-step LoRA adapter](https://huggingface.co/OpenGWM/GWM-Elysium-v1) into `$CKPT` alongside the two JSON files.
 
 ```bash
 hf download OpenGWM/GWM-Elysium-v1 lora_diffusion_pytorch_model.safetensors --local-dir "$CKPT"
