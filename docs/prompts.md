@@ -1,10 +1,10 @@
 # Conditioning specifications and media bindings
 
-The [generation command](../README.md#run-a-sample) accepts a plain instruction, a structured reply saved locally or an API response. All three routes bind the same input files in order. For single clips, no manifest is needed.
+`gwm-elysium generate` uses your instruction directly by default. Use `--fields` to compile a saved JSON plan or `--pe` to call the [Standalone Conditioning Planner](rewriter.md).
 
 ## Try it offline
 
-The following example compiles a sample reply on CPU and saves its fields for the command below. Install with `python -m pip install -e .` from the project root.
+After [installation](../README.md#install), run this example on CPU. It prints the compiled specification and saves the original plan to `reply.json` for use with `--fields`.
 
 ```python
 import json
@@ -29,7 +29,7 @@ print(record["text"])
 Path("reply.json").write_text(json.dumps(reply), encoding="utf-8")
 ```
 
-Use the saved fields to preview a timed edit. To render it with the released adapter, replace `--dry-run` with `--checkpoint "$CKPT"`.
+Preview a timed edit using the saved fields. To render, replace `--dry-run` with `--checkpoint "$CKPT"`.
 
 ```bash
 gwm-elysium generate --task text_to_av --prompt "A pear drops into a glass bowl of water with a splash." \
@@ -38,7 +38,7 @@ gwm-elysium generate --task text_to_av --prompt "A pear drops into a glass bowl 
 
 ## Use a language model
 
-[Configure Gemini 3.8 Flash](rewriter.md#configure-gemini) to plan the opening. The planner sends the instruction, reference images and sampled video frames to the service. Only send material you can share with the endpoint. Future cues remain separate.
+[Configure Gemini 3.8 Flash](rewriter.md#configure-gemini) to plan the opening from the instruction, reference pictures and sampled video frames.
 
 ```bash
 gwm-elysium generate --checkpoint "$CKPT" --pe gemini --task reference_guided_editing \
@@ -46,13 +46,16 @@ gwm-elysium generate --checkpoint "$CKPT" --pe gemini --task reference_guided_ed
   --prompt "Replace the cyclist's jacket with the jacket in the reference."
 ```
 
-Input paths resolve relative to your working directory. Repeat `--picture` in the same order as the subject references. To inspect the structured conditioning specification, use `gwm-elysium rewrite`. Use `--pe api` for a custom endpoint or `--pe qwen4` for [local inference](rewriter.md#serve-qwen4). With no `--pe` option, `generate` sends the original instruction directly to the sampler.
+Repeat `--picture` in reference order. To preview the plan, use [`rewrite`](rewriter.md#quick-start). Choose `--pe api` for a custom endpoint or `--pe qwen4` for [local inference](rewriter.md#serve-qwen4).
 
 <a id="compare-event-rewrites"></a>
 
 ## Compare raw and planned event instructions
 
-With `--pe gemini`, the default `--event-pe raw` plans the opening $P^0$ and keeps the text of subsequent events. Use `--event-pe rewrite` to plan a short instruction $P^e$ for each event. Each update sees the original opening, earlier instructions and the current edit. This example asks Gemini to describe a door closing.
+With `--pe gemini`, the planner prepares the opening $P^0$. Choose how to handle later edits.
+
+- `--event-pe raw` (default) keeps each instruction verbatim.
+- `--event-pe rewrite` plans each update $P^e$ from the original opening instruction, earlier instructions and the current edit. Future edits stay out of the context.
 
 ```bash
 gwm-elysium generate --checkpoint "$CKPT" --task text_to_av --pe gemini --event-pe rewrite \
@@ -61,7 +64,7 @@ gwm-elysium generate --checkpoint "$CKPT" --task text_to_av --pe gemini --event-
   --output outputs/door.mp4
 ```
 
-For a controlled comparison, compile P0 once. The following example saves two requests with the same P0 and timing. Only their output paths and event text differ. Keep both files to replay the exact inputs without another model call.
+For a controlled comparison, plan the opening once and reuse it for both clips. Both JSONL files use the same opening and timestamps. Only the event text and output paths differ.
 
 ```python
 import json
@@ -93,11 +96,11 @@ for mode in raw rewritten; do
 done
 ```
 
-## Task mapping and limits
+<a id="task-mapping-and-limits"></a>
 
-The command chooses the sampler task from the planner's task family and effective audio mode. For example, `--task t2v --audio-mode av` produces `t2va`, `multi_va_gen` produces `multiref_va_gen`, and `v2v` produces `general_v2v`.
+## Choose the audio mode
 
-- The `general_v2v` benchmark task produces silent video. For an edited source with generated audio, use [quality mode](quality.md).
-- Motion control uses `image_proxy_video`. Pass the control video with `--video` and optionally an opening image with `--picture`. The sampler has no audiovisual proxy task.
-- To request sound, describe it in the instruction and select an audiovisual task. The planner and renderer accept text descriptions of sound. Neither accepts audio files.
-- For a local input check, run `gwm-elysium rewrite --task text_to_av --prompt "A small splash." --dry-run`. The result has `model_prompt: null` and cannot be sampled.
+For Text-to-AV, Image-and-text-to-AV and reference-guided tasks, `generate` produces audio by default. Describe the sound in your instruction or use `--audio-mode none` for silent video. The [task table](rewriter.md#choose-a-task) lists the sampler IDs for each mode.
+
+- Live video editing (`general_v2v`) produces silent video in benchmark replay. Use [quality mode](quality.md) to generate a new soundtrack.
+- Proxy video rendering (`image_proxy_video`) produces silent video. Supply the control video with `--video` and an optional first frame with `--picture`.

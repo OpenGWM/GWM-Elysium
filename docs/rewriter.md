@@ -1,12 +1,12 @@
 # GWM-Elysium-v1 Standalone Conditioning Planner
 
-The standalone conditioning planner converts one instruction and its optional visual inputs into the **structured conditioning specification** $P_t$. It supports single-turn and offline tasks. The CLI and Python API return $P_t$ as `model_prompt`. Pass this string to the renderer unchanged, with the same media in the same order.
+For single-turn and offline tasks, `rewrite` converts an instruction and optional visual inputs into the **structured conditioning specification** $P_t$. Pass the returned `model_prompt` to the renderer unchanged, with the same media in the same order.
 
-The paper's stateful **Omni Planner** manages interaction memory across turns. It uses the same **Stateful Multimodal Reference Sequence** $\mathcal{R}_t=(P_t,I_t,F_t,V_t,S_t)$. Here $I_t$ denotes reference pictures, $F_t$ the first frame, $V_t$ the source video and $S_t$ the structural control. Only the text component is returned by `rewrite`. See [timed edits](prompts.md#compare-event-rewrites) for successive instructions and [conversational avatars](avatar.md) for turn history.
+The [Omni Planner](../README.md#architecture) uses the same control protocol across turns. See [timed edits](prompts.md#compare-event-rewrites) for successive instructions and [conversational avatars](avatar.md) for dialogue history.
 
 ## Choose a task
 
-All six paths require a nonempty instruction. Supply a single `--video` when required and repeat `--picture` in reference order. The task names also work with `generate`. The last column lists the corresponding IDs for existing benchmark manifests.
+Use these task names with `rewrite` or `generate`. Each takes a text instruction. Supply one `--video` where indicated and repeat `--picture` in reference order.
 
 | Task | `--task` | Visual inputs | Execution path | Sections | Sampler IDs (AV / video only) |
 | --- | --- | --- | --- | ---: | --- |
@@ -19,32 +19,32 @@ All six paths require a nonempty instruction. Supply a single `--video` when req
 
 ### Local fast path
 
-Source-only live video editing uses a deterministic three-section template. The planner checks that the source file exists and inserts the trimmed instruction verbatim. It needs no video decoding, settings or API key. English is recommended because the instruction is not translated. Omit section headers, Markdown fences and the template placeholder.
+For source-only live video editing, the local three-section template preserves the instruction verbatim. Use plain English for the edit.
 
 ### MLLM planning
 
-The remaining five tasks share a single audiovisual policy. The multimodal large language model (MLLM) produces a task-specific JSON plan. It groups pictures by subject and role. A binding can preserve identity (`identity_reference`), transfer attributes (`attribute_transfer`) or replace a named target in the source video (`replacement` with `source_target`).
+The other five tasks share one multimodal large language model (MLLM) policy. The model produces a JSON plan and groups reference pictures by subject and role. Use `identity_reference` to preserve identity, `attribute_transfer` to transfer attributes, or `replacement` with `source_target` to replace a specific subject.
 
-You can write in any language. The planner requests English scene descriptions and preserves exact on-screen text, dialogue and lyrics in their original language. Use natural anatomical phrasing such as “she raises her right hand.” For positions within the frame, use the viewer's perspective when clear.
+Write in any language. The planner describes the scene in English and keeps dialogue, lyrics and on-screen text in the original language.
 
-The planner accepts no reference audio files. Describe sounds in text. The renderer uses the sampler ID to select audiovisual or silent output. The [file renderer](quality.md) can generate sound for a source edit even though the `general_v2v` benchmark sampler is silent.
+Describe sounds in text. The planner accepts pictures and video frames as media inputs. For source edits with generated sound, use [quality mode](quality.md).
 
 ### Conditioning specification and verification
 
-The deterministic verifier checks the JSON keys, ordered sections, contiguous media labels and reference coverage. It checks the subject tags in both captions and the 20–800 word limit on the assembled detailed description. For first-frame generation, the planner checks `observations` and leaves them out of $P_t$.
+The deterministic verifier checks the JSON fields, subject tags, media order, reference coverage and detailed description (20–800 words). For first-frame generation, `observations` guide planning and stay out of $P_t$.
 
 | Path | Sections in $P_t$, in order |
 | --- | --- |
 | Local fast path | `subject_definitions`, `edit_instruction`, `summary` |
 | MLLM planning | `subject_definitions`, `summary`, `retention_analysis`, `detailed_description`, `overall_soundscape`, `non_diegetic_music` |
 
-The two sound fields distinguish sounds in the scene from the score. A layer absent throughout the clip is written as `N/A`. On verification failure, the client returns the original request, the previous response and the verifier's diagnostics to the model. The initial call, transport retries and plan revisions share a budget of five attempts by default. In Python, set `max_attempts` to change that budget. Exhaustion raises `RuntimeError`.
+Use `overall_soundscape` for sounds in the scene and `non_diegetic_music` for the score. Use `N/A` for an absent layer. The planner sends verification errors back to the model for correction. `max_attempts` sets the total request budget (default 5).
 
-The [live editor](live.md#choose-the-conditioning-planner) shares the deterministic verifier. Its `fast` mode also supports a local six-section draft based on reference roles. Live and quality editing accept up to four reference pictures.
+The [live editor](live.md#choose-the-conditioning-planner) shares the verifier. Its `fast` mode builds a six-section plan locally from the roles of up to four reference pictures.
 
 ## Quick start
 
-Run these commands from the repository root with Python 3.11 or newer.
+From the repository root, check a text request on CPU.
 
 ```bash
 python -m pip install -e .
@@ -52,22 +52,22 @@ python -m gwm_elysium rewrite --task text_to_av \
   --prompt "A bicycle coasts down a cobbled lane. Its bell rings twice." --dry-run
 ```
 
-A dry run validates local inputs and prepares the same visual inputs as a full request. It skips the model call and returns `model_prompt: null`, `pe_meta.dry_run: true` and `pe_meta.attempts: 0`.
+`--dry-run` prepares the inputs and reports media counts in `pe_meta` without calling a model. `model_prompt` is `null`.
 
-For a source edit without reference pictures, supply an existing file. Keep the leading newline and template spacing when saving the result.
+To plan a source-only edit locally, supply a video file.
 
 ```bash
 gwm-elysium rewrite --task live_video_editing --video ride.mp4 --prompt "Make the jacket blue."
 ```
 
-With reference pictures, repeat `--picture` in the same order you will use at inference. For reference-guided editing and proxy video rendering, the planner selects the nearest frames to six evenly spaced timestamps, including both endpoints. Set `--num-frames` to change the count (minimum two). Short videos can repeat frames. Video frames precede pictures in the request. Both are RGB JPEGs with long sides capped at 768 and 1024 pixels respectively. The planner skips the video soundtrack. Live sessions pass at most one visible source frame.
+For reference-guided editing and proxy rendering, the planner samples six frames from the first to the last timestamp. Set `--num-frames` to change the count (minimum 2). The model receives the frames before the pictures, as RGB JPEGs with long sides capped at 768 and 1024 pixels respectively.
 
 ```bash
 gwm-elysium rewrite --task reference_guided_editing --video ride.mp4 \
   --picture jacket.jpg --prompt "Replace the rider's jacket." --dry-run
 ```
 
-For generation, the role of a picture depends on the task. A first frame fixes the opening composition. A reference picture anchors the appearance of a subject. A proxy video supplies motion and layout.
+A first frame sets the opening composition. A reference picture guides appearance. A proxy video guides motion and layout.
 
 ```bash
 gwm-elysium rewrite --task image_and_text_to_av --picture start.jpg \
@@ -82,7 +82,7 @@ gwm-elysium rewrite --task proxy_video_rendering --video proxy.mp4 --picture sta
 
 ## Python API
 
-Use `rewrite_prompt` to obtain the specification without starting the renderer. This source-only edit runs locally.
+`rewrite_prompt` returns the same fields as the CLI. This edit runs locally.
 
 ```python
 from gwm_elysium.pe import rewrite_prompt
@@ -91,11 +91,11 @@ plan = rewrite_prompt("live_video_editing", "Make the jacket blue.", video="ride
 print(plan["model_prompt"])
 ```
 
-For MLLM planning, pass the first frame or ordered reference pictures in `pictures` and the source or control video in `video`. Use `dry_run=True` to inspect the task and media counts before sending a request.
+Use `pictures` for the first frame or ordered references and `video` for the source or control video. Set `dry_run=True` to inspect the input counts.
 
 ## Configure Gemini
 
-Use an OpenAI-compatible chat endpoint that serves `gemini-3.8-flash`. Enter your provider's base URL and API key at the Bash prompts. The client appends `/chat/completions`. Only send instructions and media you can share with that provider.
+Use an OpenAI-compatible endpoint serving `gemini-3.8-flash`. It receives the instruction and any selected frames and pictures. Enter the base URL without `/chat/completions`.
 
 ```bash
 read -r -p 'PE base URL: ' PE_BASE_URL
@@ -107,9 +107,9 @@ gwm-elysium rewrite --task text_to_av \
 python -m json.tool opening.json
 ```
 
-Save the returned `model_prompt` if you need to replay the same input. Separate calls can produce different wording. The client requests temperature 0.2 on the first attempt and 0.1 on subsequent attempts. It leaves Gemini's reasoning settings to the endpoint.
+The `model_prompt` field in `opening.json` contains the compiled specification.
 
-For an editable install, you can copy [`.env.example`](../.env.example) to `.env` in the repository root. Keep the copy private. A wheel install can use environment variables directly.
+Set the variables below in your shell or copy [`.env.example`](../.env.example) to `.env` in an editable checkout.
 
 | Variable | Purpose |
 | --- | --- |
@@ -118,13 +118,14 @@ For an editable install, you can copy [`.env.example`](../.env.example) to `.env
 | `PE_MODEL` | Model ID for `rewrite` and `--pe api`. Defaults to `gemini-3.8-flash`. |
 | `PE_MAX_TOKENS` | Response token limit for offline planning. Defaults to `8192`. |
 
-Use `--pe api` with `generate` or `live` to select another compatible model through `PE_MODEL`. The explicit options `--pe gemini` and `--pe qwen4` select their respective models. Describe sounds in the instruction. Audio reference files are unsupported.
+With `generate` or `live`, `--pe api` uses `PE_MODEL`. Use `--pe gemini` or `--pe qwen4` to select a model explicitly.
 
 ## Serve Qwen4
 
-For local MLLM planning, run vLLM in a **separate Python environment** with its own GPU memory budget. The renderer and vLLM use different PyTorch and Transformers builds. The tested H200 configuration used vLLM `0.35.0rc1.dev710+g62d07cb8a` with the `qwen4` reasoning parser.
+Run vLLM in a separate Python environment with the `qwen4` reasoning parser. Point `QWEN4_DIR` to a trusted copy of `Qwen/Qwen4-35B-A3B-FP8` because the server runs its custom code.
 
-Set `QWEN4_DIR` to a local copy of `Qwen/Qwen4-35B-A3B-FP8`. Review the model code first. The `--trust-remote-code` flag allows it to execute in the serving process.
+<details>
+<summary>Launch vLLM on one H200</summary>
 
 ```bash
 export QWEN4_DIR=/path/to/Qwen4-35B-A3B-FP8
@@ -139,7 +140,9 @@ CUDA_VISIBLE_DEVICES=0 VLLM_USE_RUST_FRONTEND=0 vllm serve "$QWEN4_DIR" \
   --reasoning-parser qwen4
 ```
 
-Keep the server running. In another terminal, activate the GWM-Elysium environment and configure the local endpoint. Use a separate shell from your Gemini client so that the two services do not share credentials.
+</details>
+
+In a new terminal, activate the GWM-Elysium environment and connect to the local server.
 
 ```bash
 curl -fsS http://127.0.0.1:8001/v1/models
@@ -150,11 +153,11 @@ gwm-elysium rewrite --task text_to_av \
   --prompt "A bicycle coasts down a cobbled lane. Its bell rings twice."
 ```
 
-Use `--pe qwen4` with `generate` or `live`. The Qwen4 client sends `reasoning_effort="none"` to disable thinking. Check `pe_meta.model` in the response from `rewrite`. In a two-node live deployment, node zero is the client.
+Select `--pe qwen4` with `generate` or `live`. The client disables thinking with `reasoning_effort="none"`.
 
 ## Save a benchmark input
 
-The [generation API](prompts.md) binds the final prompt to the input media. Pass a sampler name to select silent or audiovisual output explicitly. Store the returned record in JSONL and replay it with `sample`. Repeated model calls can produce different text.
+Use [`prepare`](prompts.md) to bind the specification to the input media. Save the request as JSONL to replay it with `sample`. This example selects silent video.
 
 ```python
 import json
@@ -173,4 +176,4 @@ gwm-elysium sample --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" \
   --requests request.jsonl --request-canvas --seed 42
 ```
 
-For the same workflow on the command line, `generate --pe gemini` plans the input and samples once. Plain `generate` passes through the supplied text. The standalone `rewrite` command and Python `gwm_elysium.pe.rewrite_prompt` return `model_prompt`, the input task, the canonical task family, the sampler audio mode and `pe_meta`. A dry run returns a null prompt.
+To plan and render in one command, use `generate --pe gemini`.

@@ -1,26 +1,19 @@
 # GWM-Elysium-v1 interaction harness
 
-Plan when a prompt can affect the picture, inspect interruptions, and replay
-[StreamEval v1 inputs](https://github.com/StreamEval/StreamEval/tree/e3babc20b83457dfc02914e2b64172401cdc833c).
-The timeline tools use Python 3.11+ and the source checkout. It loads no weights, starts
-no services and sends no data over the network.
+Use the interaction harness to schedule edits, replay interruptions and inspect [StreamEval v1 inputs](https://github.com/StreamEval/StreamEval/tree/e3babc20b83457dfc02914e2b64172401cdc833c) on a shared media clock.
 
 ## Try it on CPU
 
-Run these commands at the repository root. The [studio scene](../examples/harness/studio.jsonl)
-is an original six-second input in the StreamEval case format.
+Run both examples offline from the repository root with the [base installation](../README.md#install).
 
 ```bash
 python -m gwm_elysium timeline examples/harness/studio.jsonl
 python -m examples.harness.interrupt
 ```
 
-The first command prints the offline timeline. At 24 fps and five latent frames
-per chunk, a request at 1,000 ms first becomes eligible at frame 34 (1.417 s).
-Frame 17 would reveal the change 292 ms early. The second command replays a
-scripted interruption and prints the confirmed history and GWM-Elysium-v1 request.
+The [studio scene](../examples/harness/studio.jsonl) runs for six seconds. At 24 fps, the lamp cue at 1,000 ms first reaches the renderer at frame 34 (1.417 s). The camera cue at 3,500 ms follows at frame 85 (3.542 s).
 
-A saved conditioning specification retains its original whitespace through replay. When adding a cue at 0 ms, supply a raw opening or a three-section local edit. For a six-section opening, include the zero-time instruction before planning so it cannot accidentally become part of the music field.
+The [interruption example](../examples/harness/interrupt.py) prints the conversation history and renderer request. Only the words heard before the interruption enter the next turn's history.
 
 ## Export a plan
 
@@ -29,37 +22,31 @@ python -m gwm_elysium timeline examples/harness/studio.jsonl \
   --out runs/studio
 ```
 
-The export creates a **new** directory with `timeline.json` and `requests.jsonl`.
-To render this timeline with the released adapter, follow the [weight setup](../README.md#prepare-the-weights) and run
+Choose a new output directory. The export writes `timeline.json` and `requests.jsonl`. After [setting up the weights](../README.md#prepare-the-weights), render the timeline locally.
 
 ```bash
 gwm-elysium sample --checkpoint "$CKPT" --model-dir "$GWM_MODEL_ROOT" \
   --requests runs/studio/requests.jsonl --request-canvas --seed 42
 ```
 
-The silent clip is saved to `runs/studio/output.mp4`. The lamp instruction takes effect at frame 34 and the camera instruction at frame 85. These are conditioning times. The first visible change can occur on a different frame.
+The studio example saves a silent clip to `runs/studio/output.mp4`. Timeline frames mark when the renderer receives each instruction. The visible change may follow later.
 
 ## Event timing
 
-Set `--chunk-latents` to the checkpoint's `chunk_latent_frames`. The default is 5.
-The harness rounds release times forward on the actual codec grid. It folds
-zero-time controls into the opening prompt and combines simultaneous cues in
-input order. A named channel keeps only its last command per chunk. The trace
-retains every cue. The planner preserves the original text. It never asks a language model to write a reply or alter dialogue.
+The harness aligns each cue to the first chunk boundary at or after its release. The four-step checkpoint uses five latent frames per chunk (`--chunk-latents 5`).
 
-The model takes a native 17n+5 frame budget. The example requests 158 frames
-and covers 153 decoded frames. Use the trace duration when trimming a replay.
-A request is one rollout. Source videos must cover the full input budget, and
-long cases can exceed the checkpoint's context or device memory.
+- **Opening.** Cues at 0 ms merge into raw text or a three-section local edit. For six-section specifications, include these cues before planning.
+- **Simultaneous cues.** The harness combines cues in input order and keeps the last command per named channel in each chunk. The trace retains every cue.
+- **Replay.** The harness preserves the supplied text and whitespace. The studio request budgets 158 input frames (17 × 9 + 5) and decodes 153 frames. Source videos must cover the input budget. Trim to the trace duration for exact playback length.
 
-For [offline generation](../README.md#timed-prompts), select alignment according to the source of the timestamps.
+For [offline generation](../README.md#timed-prompts), choose how to align cues.
 
 | `generate` option | First eligible boundary for a 1,000 ms cue | Output for `--duration-ms 6000` |
 | --- | --- | --- |
 | `--alignment causal` (default) | Frame 34, at 1.417 s | 153 frames, covering the final chunk |
 | `--alignment nearest` | Frame 17, at 0.708 s | 144 frames, trimmed to 6 s |
 
-Use `nearest` only for prerecorded schedules. It may release instructions early. A nonzero cue that rounds to the opening chunk is rejected. The live server always keeps causal timing. For a comparison that fixes the opening prompt while changing how later cues are written, see [event rewrites](prompts.md#compare-event-rewrites).
+The live server always uses causal timing. For prerecorded schedules, `nearest` can move cues earlier. Only cues explicitly set to 0 ms may land in the opening chunk. See [timed edits](prompts.md#compare-event-rewrites) to compare raw and planned cues with the same opening.
 
 ## Plug in a planner
 
@@ -75,17 +62,13 @@ timeline = Timeline("text_to_av", 3000, "A guide beside a blue cup.", (listen, s
 request = timeline.request({})
 ```
 
-Use one `Dialogue` per session and serialize calls on the media clock. Pass
-`session.history` to your own planner. Submit its prompt with the originating
-turn ID. A new turn interrupts pending work. Discard a `None` reply or a
-`False` playback acknowledgement. Stop queued playback in your transport.
-Send cumulative transcripts of the audio actually played to `played`. Planned
-text never enters history automatically. The [interruption example](../examples/harness/interrupt.py)
-includes a late receipt.
+Use one `Dialogue` per session. Process calls in media-clock order, pass `session.history` to your planner and return its prompt with the same turn ID. Call `played` with the cumulative transcript the visitor has heard.
+
+A new turn interrupts the previous one. Stop queued playback and ignore stale replies (`None`) and playback acknowledgements (`False`).
 
 ## StreamEval inputs
 
-Use your own checkout, manifest and media. Select exactly one case.
+Set `SPLIT` to the directory containing your cases and manifest, then select one `CASE_ID`.
 
 ```bash
 python -m gwm_elysium timeline "$SPLIT/cases.jsonl" \
@@ -95,29 +78,23 @@ python -m gwm_elysium timeline "$SPLIT/cases.jsonl" \
 Pass `--data-root "$DATA_ROOT"` to the sampler for relative media paths. Omit
 `--out` to inspect the timeline without reading the manifest or any media.
 
-| Input | Adapter behaviour |
+| Input | Replay behavior |
 |---|---|
 | Text / image world | Converts prompts, camera commands and actions. An image update changes the binding on its release chunk. |
 | Instruction / reference editing | Keeps the source video and tracks each reference slot across set, patch, remove and reset. |
-| Text / audio conversation | Uses the supplied persona, facts and released visitor utterance. The direct path has no answer planner. |
+| Text / audio conversation | Asks the renderer to respond in character using the supplied persona, facts and released visitor utterance. |
 | Avatar performance | Preserves the actor context and visual instructions. Spoken lines need transcript receipts. |
 
-A single sampler request holds fixed media. When a reference changes mid-case,
-inspect `from_case(case).segments()` and supply its reference snapshots to a
-renderer that can rebuild conditions. Single-request export rejects such
-changes before writing outputs.
+A single sampler request uses fixed media. If references change during a case, import `from_case` from `gwm_elysium.harness.streameval`. Use `from_case(case).segments()` to retrieve the active reference IDs at each boundary and pass them to a renderer that supports reference updates.
 
-For a visual renderer that supports replacing active conditions, use
-`gwm_elysium.pe.rewrite_reference(opening, instruction, picture, released=history)`.
-It produces a full, silent description scoped to one appearance reference.
-Bind that picture when the update takes effect. Use
-`gwm_elysium.pe.rewrite_event(opening, event, released=history, audio_mode="av")`
-for a short text update. Both functions accept the raw opening and only
-previously released instructions. Keep exact dialogue, interruptions and
-playback receipts in the harness. The [live server](live.md) handles camera
-edits with or without reference pictures.
+For each update, supply the original opening and only the instructions already released to the [conditioning planner](rewriter.md).
 
-For audio, pass `--receipts audio.json` containing the matching case ID and an
+- `gwm_elysium.pe.rewrite_reference(opening, instruction, picture, released=history)` returns a complete visual description for one appearance reference. Bind the picture when the update takes effect.
+- `gwm_elysium.pe.rewrite_event(opening, event, released=history, audio_mode="av")` returns a short text update.
+
+### Audio transcripts
+
+Pass `--receipts audio.json` containing the matching case ID and an
 entry for each audio event. All times are milliseconds on the same clock.
 
 ```json
@@ -135,9 +112,6 @@ entry for each audio event. All times are milliseconds on the same clock.
 }
 ```
 
-A scheduled release uses the case's `at_ms`. A response-triggered release
-requires the observed `released_ms`. The transcript becomes eligible only at
-`ready_ms`, after the audio has ended. This adapter consumes recordings. It
-does not infer trigger times, transcribe audio, run a judge or report live
-latency. Use the [StreamEval evaluation protocol](https://github.com/StreamEval/StreamEval/blob/e3babc20b83457dfc02914e2b64172401cdc833c/docs/evaluation.md)
-for live evaluation. Keep replay outputs separate from official runs.
+Scheduled events use the case's `at_ms`. For response-triggered events, record the observed `released_ms`. The harness uses the supplied transcript from `ready_ms` onward, after the audio ends.
+
+For live evaluation and scoring, follow the [StreamEval evaluation protocol](https://github.com/StreamEval/StreamEval/blob/e3babc20b83457dfc02914e2b64172401cdc833c/docs/evaluation.md).

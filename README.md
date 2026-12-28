@@ -56,17 +56,15 @@ https://github.com/user-attachments/assets/fca3a170-6c67-404e-84af-87ab0804f604
 ![The Omni Planner builds the Stateful Multimodal Reference Sequence for the Omni Streaming Renderer.](assets/architecture.svg)
 
 - **Omni Planner** interprets each request, tracks the scene across turns and updates the conditions affected by an edit.
-- **Stateful Multimodal Reference Sequence** $\mathcal{R}_t=(P_t,I_t,F_t,V_t,S_t)$ links the structured conditioning specification $P_t$ to the active reference pictures $I_t$, first frame $F_t$, source video $V_t$ and structural control $S_t$. A task uses only the conditions it needs.
-- **Omni Streaming Renderer** jointly denoises video and stereo audio in four steps per chunk. Each chunk spans 17 video frames at 24 fps and the corresponding interval of 32 kHz audio.
+- **Stateful Multimodal Reference Sequence** $\mathcal{R}_t=(P_t,I_t,F_t,V_t,S_t)$ pairs the structured conditioning specification $P_t$ with the active reference pictures $I_t$, first frame $F_t$, source video $V_t$ and structural control $S_t$.
+- **Omni Streaming Renderer** jointly denoises video and stereo audio in four steps per chunk. Each chunk contains 17 frames at 24 fps and matching 32 kHz audio.
 
-For a single request, the [Standalone Conditioning Planner](docs/rewriter.md) produces $P_t$ in `model_prompt`. The remaining conditions come from the media you supply. In a conversation, the [avatar session](docs/avatar.md#handle-interruptions) also tracks which part of a response the visitor actually heard.
+For a single request, the [Standalone Conditioning Planner](docs/rewriter.md) returns $P_t$ as `model_prompt`. During a conversation, the [avatar session](docs/avatar.md#handle-interruptions) tracks how much of each response the listener heard.
 
 <details>
 <summary>Four-stage training pipeline</summary>
 
 ![Four training stages leading to the four-step streaming renderer.](assets/training_pipeline.svg)
-
-This repository contains inference and conditioning planner code. The diagram shows how the model was trained.
 
 </details>
 
@@ -74,7 +72,7 @@ This repository contains inference and conditioning planner code. The diagram sh
 
 ## 🎨 Tasks
 
-The paper describes seven tasks. The examples below show which inputs to supply and where to run each one. AV stands for audiovisual.
+All seven tasks take a text instruction. AV stands for audiovisual.
 
 | Task | Visual inputs | How to run |
 | --- | --- | --- |
@@ -83,10 +81,10 @@ The paper describes seven tasks. The examples below show which inputs to supply 
 | Live video editing | Camera or source video | [`live`](#live-demo) or [`live --mode quality`](docs/quality.md) |
 | Reference-guided generation and editing | 1–9 pictures, plus a source video for editing | [`reference_guided_generation` and `reference_guided_editing`](docs/rewriter.md#choose-a-task) |
 | Conversational avatars | Identity portrait or first frame | [`avatar`](docs/avatar.md) |
-| Spatial video rendering | A viewpoint-dependent scene and optional identity reference | Requires an external 3D Gaussian splatting front end, which is outside this release. |
+| Spatial video rendering | Viewpoint-dependent scene and optional identity reference | Requires an external 3D Gaussian splatting front end. |
 | Proxy video rendering | Control video and optional first frame | `generate --task proxy_video_rendering --video proxy.mp4` |
 
-The [six planning paths](docs/rewriter.md#choose-a-task) separate reference-guided generation and editing according to whether a source video is supplied. Five tasks use multimodal large language model (MLLM) planning and a deterministic verifier. Live video editing without reference pictures takes a local fast path. The live editor and benchmark tools share the same planner and verification rules. [Conversational avatars](docs/avatar.md) use a dedicated dialogue and action planner.
+Live editing and benchmark replay share [one planner](docs/rewriter.md#choose-a-task). Source-only edits use a local template. [Conversational avatars](docs/avatar.md) plan dialogue and actions separately.
 
 <a id="models"></a>
 
@@ -97,7 +95,7 @@ The [six planning paths](docs/rewriter.md#choose-a-task) separate reference-guid
 | MiniMax-H3 Ref2VA | 144 GB | [Base model on Hugging Face](https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/12253298adb81e36757eabebb81d2ba1c0cc70cc/Ref2VA) |
 | GWM-Elysium-v1 four-step LoRA | 16.6 GB | [Checkpoint files on Hugging Face](https://huggingface.co/OpenGWM/GWM-Elysium-v1/tree/main) · [Configuration files](checkpoints/GWM-Elysium-v1) |
 
-All local inference examples use this combination. The optional [Turbo avatar service](docs/avatar.md#use-a-turbo-service) uses a separate deployment. The technical report will be linked here when available.
+Local rendering uses both components. [Turbo avatars](docs/avatar.md#use-a-turbo-service) run on a separate service.
 
 <a id="quick-start"></a>
 
@@ -105,7 +103,7 @@ All local inference examples use this combination. The optional [Turbo avatar se
 
 ### Install
 
-Use Python 3.11 or newer. The following commands install the standalone conditioning planner and timeline tools without downloading any models.
+Install the planner and timeline tools with Python 3.11 or newer.
 
 ```bash
 git clone https://github.com/OpenGWM/GWM-Elysium.git
@@ -122,22 +120,22 @@ python -m pip install -e .
 gwm-elysium timeline examples/harness/studio.jsonl
 ```
 
-The [six-second scene](examples/harness/studio.jsonl) starts with the lamp off. The timeline shows when each instruction can first affect the generated video. With causal alignment, an edit takes effect at the first chunk boundary at or after its release.
+In this [six-second scene](examples/harness/studio.jsonl), each edit takes effect at the first chunk boundary at or after its requested time.
 
 | Instruction | Requested time | First eligible frame |
 | --- | ---: | ---: |
 | Switch on the desk lamp | 1.0 s | 34 (1.417 s) |
 | Move closer to the boat | 3.5 s | 85 (3.542 s) |
 
-This command prints a plan and needs no GPU, weights or API key. You can also [verify a saved JSON plan](docs/prompts.md#try-it-offline) or [simulate an interrupted conversation](docs/harness.md#try-it-on-cpu).
+The command prints the schedule. You can also [verify a saved plan](docs/prompts.md#try-it-offline) or [simulate an interruption](docs/harness.md#try-it-on-cpu) on CPU.
 
 ### GPU requirements
 
-- **Offline inference** runs on Linux with an NVIDIA GPU. Our 832 × 480 reference batch used about 97 GiB of allocated memory on a single H200.
-- **Live editing** supports [1, 4, 8 and 16 GPU layouts](docs/live.md#choose-a-deployment-profile). Start with one H200 for a preview or eight H200s for higher throughput. A 24 fps playback clock does not guarantee 24 fps generation.
-- **Camera access** requires a browser on localhost or HTTPS. You can also [use a local MP4](docs/live.md#start-the-interface).
+- **Offline inference** runs on Linux with an NVIDIA GPU. The 832 × 480 reference batch used about 97 GiB on one H200.
+- **Live editing** supports [1, 4, 8 or 16 GPUs](docs/live.md#choose-a-deployment-profile). Start with one H200 for a preview or eight for higher throughput.
+- **Camera access** requires localhost or HTTPS. You can also [use an MP4](docs/live.md#start-the-interface).
 
-For the reference environment, install the CUDA 12.8 wheels in the same virtual environment. See [reproduction notes](docs/reproduction.md#validation-scope) for tested versions and optional acceleration.
+Install the CUDA 12.8 wheels in the same environment. See [inference backends](docs/reproduction.md#inference-backends) for acceleration options.
 
 ```bash
 python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
@@ -146,7 +144,7 @@ python -m pip install -r requirements.txt
 
 ### Prepare the weights
 
-Download the Ref2VA partition and its license. If you already have the base model, set `GWM_MODEL_ROOT` to the directory containing `model_index.json`.
+Download Ref2VA and its license. Set `GWM_MODEL_ROOT` to the directory containing `model_index.json`.
 
 ```bash
 hf download MiniMaxAI/MiniMax-H3 --revision 12253298adb81e36757eabebb81d2ba1c0cc70cc \
@@ -161,7 +159,7 @@ Download the [four-step LoRA adapter](https://huggingface.co/OpenGWM/GWM-Elysium
 hf download OpenGWM/GWM-Elysium-v1 lora_diffusion_pytorch_model.safetensors --local-dir "$CKPT"
 ```
 
-If you already have the complete adapter directory, point `CKPT` there. Verify the [adapter checksum](docs/reproduction.md#files) and check both model directories before rendering.
+Verify the [adapter checksum](docs/reproduction.md#files) and check the installation.
 
 ```bash
 gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
@@ -184,7 +182,7 @@ Open [localhost:8000](http://localhost:8000). For a remote server, [forward the 
 2. Enter *Change the background to a rainy street with reflected neon lights.* Select **生效** to apply the edit.
 3. Try a second instruction while the video is playing. Select **结束** to stop and **下载 MP4** to save the recording.
 
-To edit a complete file, use the same engine in [quality mode](docs/quality.md). The renderer preserves the input frame count and generates new audio. Use a 24 fps source to preserve the original duration.
+Use [quality mode](docs/quality.md) to edit an entire MP4 with new audio. It preserves the frame count and writes at 24 fps.
 
 ```bash
 gwm-elysium live --mode quality --profile 1gpu_h200 \
@@ -197,7 +195,7 @@ gwm-elysium live --mode quality --profile 1gpu_h200 \
 
 ## 🎥 Run a Sample
 
-Generate a clip with synchronized sound from the [included request](examples/t2va.jsonl). This example uses a fixed seed and does not call a prompt service.
+Generate a clip with synchronized sound from the [included request](examples/t2va.jsonl) using seed 42.
 
 ```bash
 mkdir -p outputs
@@ -207,7 +205,7 @@ gwm-elysium sample --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" \
   --fast --encode-batch 2 --sgf-condition-cache
 ```
 
-The [reference output](docs/reproduction.md#expected-output) has 153 frames at 832 × 480 and 32 kHz stereo audio. Look for `outputs/00_t2va.mp4` and its receipt, `outputs/00_t2va.mp4.json`.
+The [reference clip](docs/reproduction.md#expected-output) has 153 frames at 832 × 480 and 32 kHz stereo audio. The video and its settings are saved as `outputs/00_t2va.mp4` and `outputs/00_t2va.mp4.json`.
 
 ### Timed prompts
 
@@ -221,7 +219,7 @@ gwm-elysium generate --task text_to_av --checkpoint "$CKPT" \
   --duration-ms 6000 --width 832 --height 480 --output outputs/boat.mp4
 ```
 
-By default `generate` passes the text directly to the renderer. To plan the initial instruction $P^0$, [configure Gemini 3.8 Flash](docs/rewriter.md#configure-gemini) and add `--pe gemini`. With `--event-pe rewrite`, the planner prepares each event instruction $P^e$ using the opening, previously released instructions and the current edit. The renderer encodes each event separately as a suffix to the opening.
+`generate` uses your text directly. To plan the opening with [Gemini 3.8 Flash](docs/rewriter.md#configure-gemini), add `--pe gemini`. Add `--event-pe rewrite` to [plan each edit](docs/prompts.md#compare-event-rewrites) using the opening, earlier instructions and the current edit.
 
 <a id="reference"></a>
 
@@ -240,7 +238,7 @@ By default `generate` passes the text directly to the renderer. To plan the init
 <details>
 <summary>Run the CPU test suite</summary>
 
-After installing the inference dependencies, run the following from the repository root. The tests require no model downloads, camera or API credentials.
+Run from the repository root after installing the inference dependencies.
 
 ```bash
 python -m pip install -e '.[test]'
