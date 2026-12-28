@@ -57,7 +57,7 @@ for Real-Time Omni Streaming Interaction</strong><br/><sub><strong>SII-OpenGWM E
 ## 🔥 News
 
 - `2026/12/28` 🚀 We're releasing the [**GWM-Elysium-v1 model checkpoints**](https://huggingface.co/OpenGWM/GWM-Elysium-v1) on Hugging Face. [Try it!](#quick-start)
-- `2026/12/27` Released the **inference and conditioning planner code** for GWM-Elysium-v1, including the browser demo, timed edits, conversational avatars, and benchmark replay.
+- `2026/12/27` Released the **inference and conditioning planner code** for GWM-Elysium-v1, including the browser demo, living edits, and conversational avatars.
 - `2026/12/12` Introduced GWM-Elysium-v1 and the [interactive demo gallery](https://opengwm.github.io/GWM-Elysium-v1/#demos).
 
 <a id="architecture"></a>
