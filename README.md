@@ -271,7 +271,9 @@ OMP_NUM_THREADS=1 python -m pytest -q
 
 ## 🤝 Acknowledgements
 
-GWM-Elysium-v1 builds on [MiniMax-H3 Ref2VA](https://huggingface.co/MiniMaxAI/MiniMax-H3) and [VideoX-Fun](https://github.com/aigc-apps/VideoX-Fun). The interaction harness supports [StreamEval](https://github.com/StreamEval/StreamEval) inputs.
+We thank the [MiniMax H3](https://github.com/MiniMax-AI/MiniMax-H3) and [Qwen](https://github.com/QwenLM) teams for sharing their models and research, and the [VideoX-Fun](https://github.com/aigc-apps/VideoX-Fun) team for the open-source framework we use in GWM-Elysium-v1.
+
+Our interaction harness accepts inputs in the [StreamEval](https://github.com/StreamEval/StreamEval) format.
 
 ## 📜 License
 
