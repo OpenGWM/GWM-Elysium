@@ -2,7 +2,8 @@
 
 <img src="assets/gwm-elysium-v1-title.png" width="100%" alt="GWM-Elysium-v1" />
 
-<p align="center"><a id="gwm-elysium-v1-an-agent-driven-real-time-streaming-interactive-world-model"></a><strong>GWM-Elysium-v1: An Agent-Driven Real-Time Streaming Interactive World Model</strong><br/><sub><strong>SII-OpenGWM Elysium Team</strong> · Shanghai Innovation Institute</sub></p>
+<p align="center"><a id="gwm-elysium-v1-an-agent-driven-real-time-streaming-interactive-world-model"></a><strong>GWM-Elysium-v1: Towards Agent-Driven World Models
+for Real-Time Omni Streaming Interaction</strong><br/><sub><strong>SII-OpenGWM Elysium Team · Shanghai Innovation Institute</strong></sub></p>
 
 [![Project Page](https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/) [![Demos](https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/#demos) [![Hugging Face](https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/OpenGWM/GWM-Elysium-v1) 
 
