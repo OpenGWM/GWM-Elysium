@@ -29,8 +29,6 @@
   <a href="https://opengwm.github.io/GWM-Elysium-v1/#overview-film" title="Watch the GWM-Elysium-v1 Overview Film">
     <img src="assets/overview_video_poster.jpg" width="100%" alt="Watch GWM-Elysium-v1 Overview Film (02:14)" />
   </a>
-  <br/>
-  <sub><a href="https://opengwm.github.io/GWM-Elysium-v1/#overview-film">▶ Watch on Project Page (720p with audio)</a> · <a href="https://opengwm.github.io/GWM-Elysium-v1/media/clips/overview_intro_film.mp4">Direct MP4 (720p)</a></sub>
 </p>
 
 <p align="center">
