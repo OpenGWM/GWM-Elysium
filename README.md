@@ -8,7 +8,7 @@
 
 </div>
 
-**GWM-Elysium-v1** is an agent-driven general world model for next-generation interactive media. Built on a unified <a href="#architecture"><img src="assets/gwm-planner-renderer.svg" alt="Omni Planner–Renderer" height="20" align="center" /></a> architecture, it interprets text, images, video, audio, and 3D proxies or 3DGS to transform evolving interaction signals into continuous audiovisual streams. It unifies **seven diverse generation and interaction tasks** within a single model, delivering <a href="#overview-video"><img src="assets/gwm-video.svg" alt="real-time 720p video" height="20" align="center" /></a> with <a href="#overview-video"><img src="assets/gwm-audio.svg" alt="synchronized audio" height="20" align="center" /></a>.
+**GWM-Elysium-v1** is an agent-driven general world model for next-generation interactive media. Built on a unified <a href="#architecture"><img src="assets/gwm-planner-renderer.svg" alt="Omni Planner–Renderer" height="20" align="center" /></a> architecture, it interprets text, images, video, audio, and 3D proxies or 3DGS to transform evolving interaction signals into continuous audiovisual streams. It unifies **seven generation, editing, rendering, and interactive tasks** in a single model, delivering <a href="#overview-video"><img src="assets/gwm-video.svg" alt="real-time 720p video" height="20" align="center" /></a> with <a href="#overview-video"><img src="assets/gwm-audio.svg" alt="synchronized audio" height="20" align="center" /></a>.
 
 <a href="#tasks">
   <picture>
