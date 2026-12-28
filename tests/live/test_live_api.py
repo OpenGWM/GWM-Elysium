@@ -1,5 +1,6 @@
 """Live wire contracts with local stand-ins for the model workers."""
 
+from base64 import b64encode
 from io import BytesIO
 
 import av
@@ -9,6 +10,33 @@ from PIL import Image
 
 from gwm_elysium.live.api import create_app
 from gwm_elysium.live.engine.audio_stream import AVFmp4Sink
+
+
+def test_sample_mode_uses_packaged_video_when_no_name_is_given(live_host):
+    live_host.args.assets_dir = None
+    with TestClient(create_app(live_host)) as client:
+        config = client.get("/api/config").json()
+        assert config["demo_assets"] == ["sample_dance.mp4", "sample_webcam.mp4"]
+        sid = client.post("/api/session", json={"source_mode": "sample"}).raise_for_status().json()["sid"]
+        assert live_host.sessions[sid].sample_path.endswith("sample_webcam.mp4")
+        for name in config["demo_assets"]:
+            with av.open(BytesIO(client.get(f"/demo_assets/{name}").content), mode="r") as video:
+                assert next(video.decode(video=0)).width > 0
+
+
+def test_packaged_presets_replay_with_their_reference_images(live_host):
+    with TestClient(create_app(live_host)) as client:
+        cards = client.get("/static/demo_assets/presets.json").json()
+        assert len(cards) == 22 and sum(bool(card.get("featured")) for card in cards) == 8
+        assert sum(len(card["refs"]) for card in cards) == 9
+        for card in cards:
+            for ref in card["refs"]:
+                image = client.get("/static/demo_assets/" + ref.pop("demo_name")).raise_for_status()
+                ref["image_b64"] = "data:image/jpeg;base64," + b64encode(image.content).decode()
+                ref["source_target"] = ref.get("source_target") or ""
+            body = {"refs": card["refs"], "compiled_prompt": card["compiled_prompt"]}
+            plan = client.post("/api/pe/compile", json=body).raise_for_status().json()
+            assert plan["compiled_prompt"] == card["compiled_prompt"]
 
 
 def test_resolution_limit_and_reference_snapshot(live_host, tmp_path):

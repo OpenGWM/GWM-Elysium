@@ -1,13 +1,13 @@
 import { request } from "./api.js";
 import { captureCurrentFrameDataUrl } from "./camera.js";
-import { ART_ICONS, PRESETS } from "./presets.js";
+import { ART_ICONS, readImage } from "./presets.js";
 import { $, setToast } from "./ui.js";
 
 const ROLES = {
-  clothing: ["换装", "把人物的衣服换成参考图中的款式"],
-  background: ["背景", "将背景替换为参考图中的场景"],
-  style: ["风格", "将画面转换为参考图的艺术风格"],
-  subject: ["主体", "将参考图中的元素自然融入画面"],
+  clothing: ["换装", "Replace the outfit with the reference clothing."],
+  background: ["背景", "Replace the background with the reference scene."],
+  style: ["风格", "Apply the reference style to the scene."],
+  subject: ["主体", "Add the reference subject to the scene."],
 };
 
 export function showPrompt(pe) {
@@ -18,10 +18,10 @@ export function showPrompt(pe) {
   $("peSound").textContent = pe.overall_soundscape || "N/A";
 }
 
-export function createEditor({ currentId, apply, submit, useVlm }) {
+export function createEditor({ presets, currentId, apply, submit, useVlm }) {
   let currentCat = "featured";
   let stackMode = false;
-  let activePresetIds = [];
+  let selected = [];
   let references = [];
   let compiledPrompt = "";
   let revision = 0;
@@ -29,6 +29,11 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
   function invalidate() {
     revision++;
     compiledPrompt = "";
+  }
+
+  function sourceChanged() {
+    // Only previews planned from the current frame depend on the selected source.
+    if (compiledPrompt !== selected[0]?.compiled_prompt) invalidate();
   }
 
   function inputs() {
@@ -43,9 +48,10 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
     };
   }
 
-  function prompt(fallback) {
+  function prompt() {
     const data = inputs();
-    data.instruction ||= $("sayInput").value.trim() || fallback;
+    data.instruction ||= $("sayInput").value.trim()
+      || "Preserve the original scene, person and lighting with natural ambient sound.";
     return { ...data, compiled_prompt: compiledPrompt };
   }
 
@@ -61,8 +67,11 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
       pill.querySelector("button").onclick = () => {
         references.splice(index, 1);
         invalidate();
+        selected = [];
+        renderRail();
         renderReferences();
-        apply("更新参考图");
+        updateActiveBadge();
+        if (currentId()) apply("更新参考图");
       };
       bar.appendChild(pill);
     });
@@ -70,11 +79,8 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
 
   function updateActiveBadge() {
     const el = $("activeBadge");
-    if (activePresetIds.length > 0) {
-      const titles = activePresetIds.map(id => {
-        const p = PRESETS.find(x => x.id === id);
-        return p ? `${p.badge.split(" ")[0]} ${p.title}` : id;
-      });
+    if (selected.length > 0) {
+      const titles = selected.map(p => `${p.badge.split(" ")[0]} ${p.title}`);
       el.textContent = `当前特效：${titles.join(" + ")}`;
     } else if ($("instructionBox").value.trim()) {
       const t = $("instructionBox").value.trim();
@@ -87,7 +93,7 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
   function renderRail() {
     const rail = $("presetRail");
     rail.innerHTML = "";
-    const list = PRESETS.filter(p => {
+    const list = presets.filter(p => {
       if (currentCat === "all") return true;
       if (currentCat === "featured") return !!p.featured;
       return p.category === currentCat;
@@ -95,10 +101,10 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
     list.forEach(p => {
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "lens-card" + (activePresetIds.includes(p.id) ? " act" : "");
+      card.className = "lens-card" + (selected.includes(p) ? " act" : "");
       card.innerHTML = `
-        <div class="lens-cover" style="background:${p.gradient}">
-          ${ART_ICONS[p.icon]}
+        <div class="lens-cover" style="background:${p.gradient || "none"}">
+          ${p.thumb ? `<img loading="lazy" alt="${p.title}">` : ART_ICONS[p.icon]}
           <span class="lens-badge">${p.badge || ""}</span>
         </div>
         <div class="lens-meta">
@@ -106,28 +112,32 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
           <div class="lens-sub">${p.subtitle || ""}</div>
         </div>
       `;
+      if (p.thumb) card.querySelector("img").src = p.refs[0].image_b64;
       card.onclick = () => selectPreset(p);
       rail.appendChild(card);
     });
   }
 
   function selectPreset(preset) {
-    invalidate();
-    if (!stackMode) {
-      activePresetIds = [preset.id];
-      references = [];
-    } else if (activePresetIds.includes(preset.id)) {
-      activePresetIds = activePresetIds.filter(id => id !== preset.id);
-    } else {
-      activePresetIds.push(preset.id);
+    let next = [preset];
+    if (stackMode) {
+      next = selected.includes(preset) ? selected.filter(p => p !== preset) : [...selected, preset];
     }
+    const refs = next.flatMap(p => p.refs);
+    if (refs.length > 4) return setToast("最多同时使用 4 张参考图，请先取消其他卡片。");
 
-    const selected = activePresetIds.map(id => PRESETS.find(p => p.id === id));
-    $("instructionBox").value = selected.map(p => p.instruction).join("；同时");
+    invalidate();
+    selected = next;
+    references = refs;
+    compiledPrompt = selected.length === 1 ? selected[0].compiled_prompt : "";
+    const english = selected.length > 1 || !useVlm;
+    $("instructionBox").value = selected.map(p => english ? p.instruction_en : p.instruction).join(" ");
     $("soundHint").value = selected.map(p => p.sound_hint).filter(Boolean).join(" ");
     const music = selected.map(p => p.music_hint).filter(value => value && value !== "N/A");
     $("musicHint").value = music.at(-1) || "N/A";
     $("sayInput").value = selected.map(p => p.title).join(" + ");
+    $("peVisual").textContent = compiledPrompt || $("instructionBox").value;
+    $("peSound").textContent = $("soundHint").value || "N/A";
     renderReferences();
     renderRail();
     updateActiveBadge();
@@ -137,7 +147,7 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
 
   $("btnReset").onclick = () => {
     invalidate();
-    activePresetIds = [];
+    selected = [];
     references = [];
     $("instructionBox").value = $("sayInput").value = $("soundHint").value = "";
     $("musicHint").value = "N/A";
@@ -172,7 +182,7 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
     invalidate();
     const previous = $("instructionBox").value.trim();
     if (!stackMode) {
-      activePresetIds = [];
+      selected = [];
       $("soundHint").value = "";
       $("musicHint").value = "N/A";
     }
@@ -195,17 +205,14 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
     input.value = "";
     input.click();
   });
-  $("refFile").onchange = event => {
+  $("refFile").onchange = async event => {
     const { files, dataset } = event.target;
     if (!files.length) return;
     if (references.length >= 4) return setToast("最多上传 4 张参考图");
     const sid = currentId(), list = references;
     const role = dataset.role;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (currentId() === sid && references === list && list.length < 4) addReference(role, reader.result, sid);
-    };
-    reader.readAsDataURL(files[0]);
+    const image = await readImage(files[0]);
+    if (currentId() === sid && references === list && list.length < 4) addReference(role, image, sid);
   };
 
   async function addReference(role, image_b64, sid) {
@@ -277,6 +284,10 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
   };
   $("btnApplyDrawer").onclick = () => submit("条件规划");
 
-  selectPreset(PRESETS[0]);
-  return { prompt, updateActiveBadge, invalidate };
+  if (presets.length) selectPreset(presets[0]);
+  else {
+    updateActiveBadge();
+    setToast("未加载预设，可直接输入编辑指令");
+  }
+  return { prompt, updateActiveBadge, sourceChanged };
 }

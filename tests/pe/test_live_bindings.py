@@ -15,7 +15,7 @@ from gwm_elysium.pe.prompts import SYSTEM_PROMPT
 from gwm_elysium.pe.task_specs import LIVE_EDIT, REFERENCE_EDIT, user_text
 
 
-def test_camera_reference_repair_and_cache(monkeypatch):
+def test_camera_reference_single_pass_and_cache(monkeypatch):
     frame = Image.new("RGB", (18, 16), "red")
     refs = [{"pil": Image.new("RGB", (16, 12), "blue"), "role": "style", "description": "soft daylight"}]
     fields = {
@@ -41,7 +41,7 @@ def test_camera_reference_repair_and_cache(monkeypatch):
         message = {"content": json.dumps({**fields, **changes})}
         return io.BytesIO(json.dumps({"choices": [{"message": message}]}).encode())
 
-    send = Mock(side_effect=[answer(summary="An untagged cup."), answer(), answer(), answer()])
+    send = Mock(side_effect=[answer(), answer(), answer()])
     monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
     pe = LiveConditioningPlanner(
         PlannerConfig(mode="gemini", api_base="https://example.invalid/v1", api_key="test-credential", timeout_s=7)
@@ -55,8 +55,8 @@ def test_camera_reference_repair_and_cache(monkeypatch):
     assert "<Subject 1>: attribute_transfer" in prompt
     assert not validate_six_section_text(prompt, task=REFERENCE_EDIT, num_pictures=1)
 
-    initial, repair = [json.loads(call.args[0].data) for call in send.call_args_list]
-    assert [initial["temperature"], repair["temperature"]] == [0.2, 0.1]
+    initial = json.loads(send.call_args.args[0].data)
+    assert send.call_count == 1 and initial["temperature"] == 0
     assert send.call_args.kwargs["timeout"] == 7
     assert initial["model"] == "gemini-3.8-flash" and "response_format" not in initial
     assert initial["messages"][0]["content"] == SYSTEM_PROMPT
@@ -71,7 +71,7 @@ def test_camera_reference_repair_and_cache(monkeypatch):
     assert not pe.compile_live_edit(edit, frame, refs, sound_hint="Hold the water sound.", session_scope="new")[
         "cache_hit"
     ]
-    assert send.call_count == 4
+    assert send.call_count == 3
     offline = CoreRequest(REFERENCE_EDIT, edit, pictures=(refs[0]["pil"],), video=frame)
     assert compile_response(offline, fields) == (prompt, [])
 
@@ -90,6 +90,8 @@ def test_no_future_frame_required_for_live_reference_only():
     assert not validate_six_section_text(prompt, task=REFERENCE_EDIT, num_pictures=1)
     plain = pe.compile_live_edit("Warm lighting.", sound_hint="Rain.")["compiled_prompt"]
     assert "<Picture" not in plain and "<Subject" not in plain and "Rain." in plain
+    one = pe.compile_live_edit("Add the outfit from <Picture 1>.", refs=[{"pil": picture, "role": "clothing"}])
+    assert "Add the outfit from the reference image." in one["compiled_prompt"]
 
 
 @pytest.mark.parametrize("mode", ["fast", "off", "api", "gemini", "qwen4", "local"])

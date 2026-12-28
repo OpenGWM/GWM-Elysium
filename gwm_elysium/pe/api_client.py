@@ -22,11 +22,6 @@ QWEN4_MODEL = "Qwen/Qwen4-35B-A3B-FP8"
 MODELS = {"gemini": GEMINI_MODEL, "qwen4": QWEN4_MODEL}
 QWEN4_URL = "http://127.0.0.1:8001/v1"
 JSON_OBJECT = {"type": "json_object"}
-QWEN_OPTIONS = {
-    "qwen4-35b-a3b": {"reasoning_effort": "none", "top_p": 0.85},
-    "qwen3.5-35b-a3b": {"chat_template_kwargs": {"enable_thinking": False}},
-    "qwen2.5-3b-instruct": {},
-}
 TRANSIENT_HTTP = {408, 429, 500, 502, 503, 504}
 
 
@@ -64,23 +59,24 @@ class Settings:
     api_key: str = field(repr=False)
     max_tokens: int = 8192
     timeout: float = 120
+    backend: str = "api"
 
     @classmethod
     def load(cls, env_file=None, *, backend="api"):
-        """Resolve an explicit model or the configured service, defaulting to Gemini."""
+        """Use the configured endpoint or an explicitly selected model preset."""
         profile = read_env(Path(env_file)) if env_file is not None else active_profile()
         limit = profile.get("PE_MAX_TOKENS", os.getenv("PE_MAX_TOKENS", "8192")).strip()
         if not limit.isdecimal() or int(limit) < 1:
             raise ValueError("PE_MAX_TOKENS must be a positive integer")
         settings = cls.from_profile(profile, backend, max_tokens=int(limit))
-        if settings.model != QWEN4_MODEL and not settings.api_key:
+        if backend != "qwen4" and not settings.api_key:
             raise ValueError("Missing PE_API_KEY for the configured planner endpoint")
         return settings
 
     @staticmethod
     def auto_mode(base_url=""):
         """Quality mode only sends media to an explicitly configured planner endpoint."""
-        return "api" if base_url or active_profile().get("PE_BASE_URL") else "fast"
+        return "api" if base_url or os.getenv("PE_BASE_URL") else "fast"
 
     @classmethod
     def for_live(cls, *, base_url="", model="", api_key="", max_tokens=1536, backend="api"):
@@ -88,7 +84,13 @@ class Settings:
         profile = active_profile()
         if backend == "api":
             base_url = base_url or profile.get("PE_BASE_URL") or os.getenv("OPENAI_BASE_URL", "")
-            model = model or profile.get("PE_MODEL") or os.getenv("PE_API_MODEL", "")
+            model = (
+                model
+                or profile.get("PE_MODEL")
+                or os.getenv("PE_API_MODEL")
+                or os.getenv("OPENAI_MODEL")
+                or "Qwen3-VL-8B-Instruct"
+            )
         settings = cls.from_profile(
             profile, backend, base_url=base_url, model=model, api_key=api_key, max_tokens=max_tokens
         )
@@ -107,22 +109,24 @@ class Settings:
     @classmethod
     def from_profile(cls, profile, backend, *, max_tokens, base_url="", model="", api_key=""):
         configured = profile.get("PE_BASE_URL", "")
-        selected = MODELS.get(backend) or model or profile.get("PE_MODEL") or GEMINI_MODEL
+        selected = MODELS.get(backend) or model or profile.get("PE_MODEL")
         if backend == "qwen4" and profile.get("PE_MODEL") != QWEN4_MODEL:
             configured = ""
-        url = base_url or configured or (QWEN4_URL if selected == QWEN4_MODEL else "")
+        url = base_url or configured or (QWEN4_URL if backend == "qwen4" else "")
         if not url:
             raise ValueError("Missing PE_BASE_URL. Configure a chat endpoint or select --pe off.")
+        if not selected:
+            raise ValueError("Missing PE_MODEL for the configured planner endpoint")
         if chat_url(url) == chat_url(configured):
             api_key = api_key or profile.get("PE_API_KEY", "")
-        return cls(url, selected, api_key, max_tokens)
+        return cls(url, selected, api_key, max_tokens, backend=backend)
 
 
-def assistant_text(data):
+def assistant_text(data, *, require_stop=True):
     match data:
         case {"choices": [{"message": {"refusal": reason}}, *_]} if reason:
             raise RuntimeError("Chat provider declined the request")
-        case {"choices": [{"finish_reason": reason}, *_]} if reason not in (None, "stop"):
+        case {"choices": [{"finish_reason": reason}, *_]} if require_stop and reason not in (None, "stop"):
             raise RuntimeError("Chat provider returned an incomplete response")
         case {"choices": [{"message": {"content": str(text)}}, *_]} if text.strip():
             return text
@@ -130,12 +134,11 @@ def assistant_text(data):
             raise ValueError("Expected assistant text in the first chat choice")
 
 
-def call_chat(cfg: Settings, messages, temperature, *, timeout=None, response_format=JSON_OBJECT):
+def call_chat(cfg: Settings, messages, temperature, *, timeout=None, response_format=JSON_OBJECT, require_stop=False):
     """Send one chat request. Keep credentials out of redirects and returned metadata."""
     payload = {"model": cfg.model, "messages": messages, "temperature": temperature, "max_tokens": cfg.max_tokens}
-    model = cfg.model.rsplit("/", 1)[-1].lower().removesuffix("-fp8")
-    if model in QWEN_OPTIONS:
-        payload.update(QWEN_OPTIONS[model])
+    if cfg.backend == "qwen4":
+        payload.update(reasoning_effort="none", top_p=0.85)
         if response_format is not None:
             payload["response_format"] = response_format
     request = urllib.request.Request(
@@ -145,7 +148,7 @@ def call_chat(cfg: Settings, messages, temperature, *, timeout=None, response_fo
         request.add_unredirected_header("Authorization", "Bearer " + cfg.api_key)
     with urllib.request.urlopen(request, timeout=cfg.timeout if timeout is None else timeout) as response:
         data = json.load(response)
-        text = assistant_text(data)
+        text = assistant_text(data, require_stop=require_stop)
         request_id = str(data.get("id") or getattr(response, "headers", {}).get("x-request-id", ""))
     if cfg.api_key and (cfg.api_key in text or cfg.api_key in request_id):
         raise RuntimeError("Rejected sensitive response")

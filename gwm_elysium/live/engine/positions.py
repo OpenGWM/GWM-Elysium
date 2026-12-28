@@ -47,6 +47,7 @@ def session_metadata(session, spatial_ratio, tags, ref_grids=(), *, warmup=False
     positions, tags = prompt_positions(tags.cpu(), image_positions(ref_grids, target_t0))
     return {
         "epoch": getattr(session, "epoch", 0),
+        "warmup": warmup,
         "lat_h": lat_h,
         "lat_w": lat_w,
         "chunk_rows": CHUNK_LAT * len(frame_grid),

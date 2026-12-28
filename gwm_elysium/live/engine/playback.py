@@ -90,10 +90,8 @@ def render(host, sess, meta, prep_q, dec_q, distributed):
     dit_chunk = 0
     t_prev_dit = time.perf_counter()
 
-    while not sess.stop:
-        ok, item = take(prep_q, sess.cancel_ev)
-        if not ok or item is None or sess.stop:
-            break
+    while not sess.stop and (not sess.max_chunks or global_chunk < sess.max_chunks):
+        # Commit this chunk's controls before waiting for input. Later edits belong to the next chunk.
         edit, refresh = sess.take_edit(global_chunk)
         cut, rollover = apply_edit(host, sess, edit, refresh, meta["target_t0"], dit_chunk)
         # Three chunks contain an integral number of audio ticks.
@@ -101,14 +99,15 @@ def render(host, sess, meta, prep_q, dec_q, distributed):
         if cut or rollover:
             sess.history_start = global_chunk
             dit_chunk = 0
-        if distributed and cut:
-            flush_tiles(host, sess, distributed, dec_q)
 
+        ok, item = take(prep_q, sess.cancel_ev)
+        if not ok or item is None or sess.stop:
+            break
         frames, timestamp, encoded, t_last_in = item
         desired = dit_chunk if host.rope_mode == "native_absolute" else global_chunk
         t_emb, t_tags, src_rows, q_ms, v_ms = encoded
         if timestamp != desired:
-            # A manual reset overtook prefetch. Only the VL features contain timestamps.
+            # A cut overtook prefetch. Qwen uses local time, while VAE noise uses the global index.
             t_emb, t_tags, elapsed = host.encoder.video_features(frames, desired)
             q_ms += elapsed
 
@@ -145,6 +144,8 @@ def render(host, sess, meta, prep_q, dec_q, distributed):
 
         payload = z5
         if distributed:
+            if cut:
+                flush_tiles(host, sess, distributed, dec_q)
             start = time.perf_counter()
             payload = distributed.push(z5.float() * lat_std + lat_mean)
             cmeta["dist_vid_ms"] = (time.perf_counter() - start) * 1000.0 if payload is not None else 0.0

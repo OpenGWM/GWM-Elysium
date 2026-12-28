@@ -28,7 +28,11 @@ gwm-elysium = "gwm_elysium.cli:main"
 include = ["gwm_elysium*"]
 
 [tool.setuptools.package-data]
-gwm_elysium = ["pe/prompts/*.txt", "pe/prompts/*.md", "live/profiles/*.yaml", "live/web/*.html", "live/web/*.css", "live/web/*.js"]
+gwm_elysium = [
+  "pe/prompts/*.txt", "pe/prompts/*.md", "live/profiles/*.yaml",
+  "live/web/*.html", "live/web/*.css", "live/web/*.js",
+  "live/web/demo_assets/*.json", "live/web/demo_assets/*.jpg", "live/web/demo_assets/*.mp4",
+]
 
 [tool.ruff]
 line-length = 120

@@ -23,29 +23,29 @@ gwm-elysium live \
 
 Open [localhost:8000](http://localhost:8000) in a browser with Media Source Extensions, H.264 and AAC support. For a remote GPU server, run `ssh -N -L 8000:127.0.0.1:8000 user@gpu-host` on your laptop. Camera access requires localhost or HTTPS.
 
-1. Choose a text preset or type an edit, such as “Change the background to a rainy street with reflected neon lights.”
+1. Choose one of 22 presets or type an edit, such as “Change the background to a rainy street with reflected neon lights.” Nine presets include a reference image.
 2. Click **打开摄像头** to start the camera. The **上传参考图** menu accepts up to four images. Assign each one a role for clothing, background, style or subject.
 3. Use **生效** to apply another instruction while the session is running. Open **条件 / 监控** to inspect the conditioning specification and timing.
 4. Select **结束** to stop the session and **下载 MP4** to save the recording.
 
 For **camera input**, the browser sends up to 12 JPEGs per second and leaves the microphone off. The server resamples frames to 24 fps and skips stale frames to keep up.
 
-For **MP4 input**, put a 24 fps H.264 file in `demo_assets/` on the server and refresh the page. The player loops the file at 24 fps and discards its audio. Other frame rates change the playback duration. The download holds up to 180 chunks (about two minutes). Check `record_truncated` in the session stats for longer recordings.
+For **MP4 input**, choose `sample_dance.mp4` or `sample_webcam.mp4` from the server video menu. The player loops the file at 24 fps and discards its audio. Other frame rates change the playback duration. The download holds up to 180 chunks (about two minutes). Check `record_truncated` in the session stats for longer recordings.
 
-Use `--assets-dir` to select a dedicated media directory. Clients can download its MP4 files and use JPEG, PNG or WebP files as references by name. The server skips subdirectories and symlinks.
+Use `--assets-dir /path/to/videos` to serve your own 24 fps H.264 files. Clients can download its MP4 files and use JPEG, PNG or WebP files as references by name. The server skips subdirectories and symlinks.
 
 ## Choose a deployment profile
 
-The [deployment profiles](../gwm_elysium/live/profiles) set the resolution, history window and GPU layout. Single-GPU inference requires 90 GiB. Multi-GPU inference requires SM80 or newer and at least 40 GiB per GPU. Cards below 70 GiB need row-wise FP8 support for both the transformer and conditioner.
+Live and file editing default to **1344 × 768** on every [deployment profile](../gwm_elysium/live/profiles). Set both `--width` and `--height` for another resolution. Single-GPU inference requires 90 GiB. Multi-GPU inference requires SM80 or newer and at least 40 GiB per GPU. Cards below 70 GiB need row-wise FP8 support for both the transformer and conditioner.
 
-| Launch options | Device layout | Suggested starting resolution |
-| --- | --- | --- |
-| `--profile 1gpu_h200` | Host and transformer share one H200 | 832 × 480 |
-| `--profile 8gpu_h200 --width 1024 --height 576` | One host and seven workers | 1024 × 576, profile defaults to 1344 × 768 |
-| `--profile 16gpu_h200 --width 1024 --height 576` | Two host GPUs and 14 workers on two nodes | 1024 × 576, profile defaults to 1344 × 768 |
-| `--profile 4gpu_ada` | Two host GPUs and two workers on 48 GB Ada cards | 832 × 480 |
-| `--gpus 8 --kv-window 8` | One host and seven workers on 48 GB Ada cards | 832 × 480 |
-| `--gpus 8 --kv-window 4 --width 832 --height 480 --fp8 0 --graph 0` | One host and seven workers on 80 GB A100s | 832 × 480 |
+| Launch options | Device layout | Default KV window at 768p |
+| --- | --- | ---: |
+| `--profile 1gpu_h200` | Host and transformer share one H200 | 6 |
+| `--profile 8gpu_h200` | One host and seven workers | 8 |
+| `--profile 16gpu_h200` | Two host GPUs and 14 workers on two nodes | 8 |
+| `--profile 4gpu_ada` | Two host GPUs and two workers on 48 GB Ada cards | 2 |
+| `--gpus 8 --v2v-enc-tiled` | One host and seven workers on 48 GB Ada cards | 4 |
+| `--gpus 8 --kv-window 4 --fp8 0 --graph 0 --v2v-enc-tiled` | One host and seven workers on 80 GB A100s | 4 |
 
 - For **VAE decoding**, the default `--dist-vae-decode -1` decodes locally on one or four GPUs and distributes work on eight or sixteen. Use `0` for local decoding or `1` for sharding across multiple workers.
 - Check `GET /api/config` for the maximum **KV history** at each resolution. Omit `kv_window` to cap the configured window at the device limit. Requests above the limit return HTTP 422.
@@ -63,7 +63,7 @@ The source encoder uses the native VAE by default. Select `--taeh3-encode` to us
 
 ## Launch on two nodes
 
-Install the same package and mount the weights at matching paths on both nodes. On node zero, store any input MP4 and [configure Gemini](rewriter.md#configure-gemini) for reference edits. Set `MASTER_ADDR` to a reachable address for node zero and choose a free port. Run the command on both nodes with the corresponding rank.
+Install the same package and mount the weights at matching paths on both nodes. Store any input MP4 on node zero. Set `MASTER_ADDR` to a reachable address for node zero and choose a free port. Run the command on both nodes with the corresponding rank.
 
 ```bash
 export MASTER_ADDR=node0
@@ -71,8 +71,7 @@ export NODE_RANK=0  # set to 1 on the second node
 gwm-elysium check --gpus 16 --nodes 2 --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" --require-fa3
 gwm-elysium live --profile 16gpu_h200 \
   --master-addr "$MASTER_ADDR" --master-port 29500 --node-rank "$NODE_RANK" \
-  --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" \
-  --pe gemini --require-pe --low-latency
+  --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
 ```
 
 Each node launches eight processes. Node zero serves the browser. Its first GPU encodes the source and its second handles Qwen3-VL conditioning and media decoding. The remaining 14 GPUs run the transformer with sequence parallelism and can decode VAE tiles.
@@ -103,7 +102,7 @@ Live editing shares the [Standalone Conditioning Planner](rewriter.md) policy an
 | `--pe fast` or `--pe off` | Compiles reference roles and descriptions locally. |
 | `--pe gemini` | Uses [Gemini 3.8 Flash](rewriter.md#configure-gemini) with `PE_BASE_URL` and `PE_API_KEY`. |
 | `--pe qwen4` | Uses [Qwen4-35B-A3B-FP8](rewriter.md#serve-qwen4) with thinking disabled. |
-| `--pe api` | Uses a compatible vision endpoint configured with `PE_BASE_URL`, `PE_MODEL` and `PE_API_KEY`. |
+| `--pe api` | Sends one request at temperature 0. Set `PE_BASE_URL`, `PE_MODEL` and `PE_API_KEY`. The live engine falls back to `Qwen3-VL-8B-Instruct` if no model is specified. |
 | `--pe shared` | Uses the full Qwen3-VL conditioner on its resident GPU. Requires at least 70 GiB and cannot use `--offload-vlm`. |
 | `--pe local --pe-model PATH --pe-device cuda:0` | Loads a separate Qwen3-VL model on the selected GPU. |
 
@@ -132,10 +131,10 @@ For incremental edits to an offline clip, see [timed prompts](../README.md#timed
 
 ## Measure a running server
 
-Place a 24 fps `input.mp4` in the server's assets directory. The benchmark starts a new session, replacing the active one.
+The example uses the bundled dance video. The benchmark starts a new session, replacing the active one.
 
 ```bash
-gwm-elysium benchmark --sample input.mp4 --chunks 21 --unpaced \
+gwm-elysium benchmark --sample sample_dance.mp4 --chunks 21 --unpaced \
   --prompt "Keep the original scene and motion." \
   --edit "Change the lighting to warm sunset light." --edit-after 4 \
   --json timing.json --output stream.mp4

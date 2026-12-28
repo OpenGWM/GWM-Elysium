@@ -24,6 +24,8 @@ env/
 *.safetensors
 *.onnx
 *.mp4
+!/gwm_elysium/live/web/demo_assets/sample_dance.mp4
+!/gwm_elysium/live/web/demo_assets/sample_webcam.mp4
 *.mov
 *.avi
 *.mkv

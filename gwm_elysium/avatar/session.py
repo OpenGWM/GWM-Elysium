@@ -1,5 +1,6 @@
 """Turn-based portrait video. Rendering a clip does not advance playback."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from gwm_elysium.harness import Dialogue, Reference, Timeline
 from gwm_elysium.pe.api_client import Settings
 from gwm_elysium.sampling import SamplingOptions, check_output
 
-from .pe import Performance, Persona, compile_prompt, plan_reply
+from .pe import Performance, Persona, compile_prompt, stream_reply
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ class AvatarSession:
         height: int = 832,
     ):
         self.dialogue = Dialogue()
+        self.active_turn: str | None = None
         self.persona = persona or Persona()
         self.portrait = Path(portrait)
         self.first_frame = Path(first_frame) if first_frame else self.portrait
@@ -82,24 +84,49 @@ class AvatarSession:
     def begin(self, turn_id: str, visitor: str, at_ms: int, output: str | Path) -> Clip:
         """A new utterance stops earlier speech. The caller may render this listening shot."""
         self.dialogue.begin(turn_id, visitor, at_ms)
+        self.active_turn = turn_id
         return self.clip(Performance(), output)
 
-    def plan(self, settings: Settings) -> Performance:
-        history = self.dialogue.history
-        if not history:
+    def plan_stream(self, settings: Settings, *, first_only: bool = False) -> Iterator[Performance]:
+        """Yield the first spoken line and up to two more, while the turn remains active."""
+        if self.active_turn is None:
             raise ValueError("Begin a visitor turn before planning the response")
-        return plan_reply(self.persona, history[-1].user, settings, history=history[:-1], duration_ms=self.duration_ms)
+        history = self.dialogue.history
+        turn = history[-1]
+        lines = stream_reply(
+            self.persona,
+            turn.user,
+            settings,
+            history=history[:-1],
+            duration_ms=self.duration_ms,
+            first_only=first_only,
+        )
+
+        def active_lines():
+            while self.active_turn == turn.turn_id:
+                part = next(lines, None)
+                if part is None or self.active_turn != turn.turn_id:
+                    return
+                yield part
+
+        return active_lines()
+
+    def plan(self, settings: Settings) -> Performance | None:
+        """Return a single line, or None if another turn interrupted the request."""
+        return next(self.plan_stream(settings, first_only=True), None)
 
     def reply(
         self,
         turn_id: str,
-        part: Performance,
+        part: Performance | None,
         at_ms: int,
         output: str | Path,
         *,
         visible_frame: str | Path | None = None,
     ) -> Clip | None:
         """Resume from the displayed listening frame if one was shown."""
+        if part is None:
+            return None
         clip = self.clip(part, output)
         if self.dialogue.reply(turn_id, clip.prompt, at_ms) is None:
             return None
@@ -119,5 +146,7 @@ class AvatarSession:
         """Use the frame actually shown, even when the remainder of the clip was discarded."""
         if not self.dialogue.played(turn_id, transcript, at_ms, finished=finished):
             return False
+        if finished:
+            self.active_turn = None
         self.first_frame = Path(visible_frame)
         return True

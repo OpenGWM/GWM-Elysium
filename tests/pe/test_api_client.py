@@ -122,7 +122,7 @@ def test_env_precedence_and_repr(tmp_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(ValueError, match="PE_BASE_URL"):
         Settings.load()
-    assert Settings.load(backend="qwen4") == Settings(api.QWEN4_URL, api.QWEN4_MODEL, "")
+    assert Settings.load(backend="qwen4") == Settings(api.QWEN4_URL, api.QWEN4_MODEL, "", backend="qwen4")
     (tmp_path / ".env").write_text('PE_MODEL=file\nPE_BASE_URL="https://example.invalid"\nPE_API_KEY=local-fixture')
     monkeypatch.setenv("PE_MODEL", "override")
     cfg = Settings.load()
@@ -207,12 +207,13 @@ def test_auto_mode_ignores_non_pe_credentials(tmp_path, monkeypatch):
     assert Settings.for_live(base_url="https://api.openai.com/v1").api_key == "generic-key"
     assert Settings.for_live(base_url="http://api.openai.com/v1").api_key == ""
     (tmp_path / ".env").write_text("PE_BASE_URL=https://example.invalid/v1\nPE_API_KEY=dedicated-key")
-    assert Settings.auto_mode() == "api"
+    assert Settings.auto_mode() == "fast"
     assert Settings.for_live().api_key == "dedicated-key"
 
 
-def test_truncated_chat_response_is_not_accepted(monkeypatch):
+def test_offline_planner_validates_content_while_live_requires_a_complete_choice(monkeypatch):
     payload = {"choices": [{"finish_reason": "length", "message": {"content": json.dumps(GEN)}}]}
-    monkeypatch.setattr(api.urllib.request, "urlopen", Mock(return_value=io.BytesIO(json.dumps(payload).encode())))
+    monkeypatch.setattr(api.urllib.request, "urlopen", lambda *_a, **_kw: io.BytesIO(json.dumps(payload).encode()))
+    assert api.call_chat(CFG, [], 0.2)[0] == json.dumps(GEN)
     with pytest.raises(RuntimeError, match="incomplete"):
-        api.call_chat(CFG, [], 0.2)
+        api.call_chat(CFG, [], 0.2, require_stop=True)

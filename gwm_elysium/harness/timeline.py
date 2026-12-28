@@ -14,7 +14,7 @@ from ..core.ar.temporal_geometry import (
     covered_chunks,
     snap_pixel_to_chunk,
 )
-from ..core.tasks import TASKS
+from ..core.tasks import TASKS, canvas_size
 from ..tasks import sampler_id
 
 FPS = 24
@@ -121,8 +121,11 @@ class Timeline:
             result.append(Segment(chunk, frame, cues, refs))
         return tuple(result)
 
-    def plan(self, *, width=896, height=512, chunk_latents=5):
+    def plan(self, *, width=None, height=None, chunk_latents=5):
         """Return timing and active bindings before attaching paths or encoding the prompt."""
+        task_id = sampler_id(self.task)
+        task = TASKS.get(task_id)
+        width, height = canvas_size(task, width, height)
         if any(type(n) is not int or n <= 0 or n % 32 for n in (width, height)):
             raise ValueError("Width and height must be positive multiples of 32")
         segments = self.segments(chunk_latents)
@@ -143,7 +146,7 @@ class Timeline:
         latents = first_chunk(self.duration_ms, chunk_latents) * chunk_latents
         groups = _ceil_div(latents, H3_LATENT_FRAMES_PER_CODEC_CHUNK)
         record = {
-            "task_id": sampler_id(self.task) + ("_events" if events else ""),
+            "task_id": task_id + ("_events" if events else ""),
             "type": "video",
             "text": opening,
             "sample_height": height,
@@ -154,13 +157,12 @@ class Timeline:
         if events:
             record.update(events=events, event_chunk_latent_frames=chunk_latents)
         # A source or control video only needs to cover the requested time, not the codec padding.
-        task = TASKS.get(record["task_id"])
         if self.alignment == "nearest" or (task and task.conditions.video_role):
             record["output_frames"] = _ceil_div(self.duration_ms * FPS, 1000)
         return record, refs
 
     def request(
-        self, assets: Mapping[str, str], *, width: int = 896, height: int = 512, chunk_latents: int = 5
+        self, assets: Mapping[str, str], *, width: int | None = None, height: int | None = None, chunk_latents: int = 5
     ) -> dict:
         """One continuous GWM-Elysium-v1 request with a fixed set of input media."""
         record, refs = self.plan(width=width, height=height, chunk_latents=chunk_latents)

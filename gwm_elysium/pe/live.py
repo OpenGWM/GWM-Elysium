@@ -71,25 +71,27 @@ def reference_bindings(refs, records):
     return bindings
 
 
-def caption(value):
+def caption(value, picture_count):
     """Keep task prefixes and numbered media labels under the compiler's control."""
     value = strip_prefixes(clean_field(value, "caption"), EDIT_SENTENCE)
     value = value.replace("<Video 1>", "the source scene")
-    # The local path binds one subject per picture. The verifier rejects unknown indices.
+    if picture_count == 1:
+        value = value.replace("<Picture 1>", "the reference image")
+    # Keep multi-picture instructions unambiguous and let the verifier reject unknown indices.
     value = re.sub(r"<Picture ([1-9][0-9]*)>", r"<Subject \1>", value)
     return clean_field(value, "caption")
 
 
 def compile_reference_edit_fast(instruction, refs, sound_hint="", music_hint=""):
     """Supply deterministic subject records to the same compiler used by the VLM."""
-    instruction = caption(instruction)
+    instruction = caption(instruction, len(refs))
     if not instruction.endswith((".", "?", "!", "。", "？", "！")):
         instruction += "."
     subjects, labels = [], []
     for index, ref in enumerate(refs, 1):
         record = reference_record(ref, index)
         subjects.append(record)
-        description = caption(ref.get("description") or record["type"]).rstrip(".")
+        description = caption(ref.get("description") or record["type"], len(refs)).rstrip(".")
         labels.append(f"{description} ({record['id']})")
     bindings = ", ".join(labels)
     request = CoreRequest(
@@ -170,8 +172,11 @@ class PlannerConfig:
 
 def resize(image: Image.Image, max_side: int) -> Image.Image:
     rgb = image.convert("RGB")
-    rgb.thumbnail((max_side, max_side), Image.Resampling.BICUBIC)
-    return rgb
+    if max(rgb.size) <= max_side:
+        return rgb
+    scale = max_side / max(rgb.size)
+    size = (max(32, round(rgb.width * scale)), max(32, round(rgb.height * scale)))
+    return rgb.resize(size, Image.Resampling.BICUBIC)
 
 
 def digest(image):
@@ -279,9 +284,10 @@ class LiveConditioningPlanner:
             return None
 
     def image_part(self, image):
+        image = resize(image, self.cfg.image_max_side)
         if self.qwen:
-            return {"type": "image", "image": resize(image, self.cfg.image_max_side)}
-        return {"type": "image_url", "image_url": {"url": media.jpeg_data_url(image, self.cfg.image_max_side)}}
+            return {"type": "image", "image": image}
+        return {"type": "image_url", "image_url": {"url": media.encode_jpeg(image, quality=90)}}
 
     def describe(self, instruction, image, max_tokens):
         content = [self.image_part(image), {"type": "text", "text": instruction}]
@@ -291,7 +297,7 @@ class LiveConditioningPlanner:
         else:
             messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
             cfg = replace(self.settings, max_tokens=max_tokens)
-            reply, _ = api_client.call_chat(cfg, messages, 0.2, response_format=None)
+            reply, _ = api_client.call_chat(cfg, messages, 0, response_format=None, require_stop=True)
         return strip_thinking(reply)
 
     def reference_edit(self, instruction, frame, refs, sound, music, scope):
@@ -324,11 +330,12 @@ class LiveConditioningPlanner:
 
         if self.qwen:
             reply = self.qwen.generate(SYSTEM_PROMPT, content, self.cfg.max_new_tokens)
-            prompt, errors = compile_response(request, extract_json_object(reply))
-            if errors:
-                raise ValueError(" / ".join(errors))
         else:
-            prompt, _ = api_client.run_with_validation(request, SYSTEM_PROMPT, content, self.settings, max_attempts=2)
+            messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": content}]
+            reply, _ = api_client.call_chat(self.settings, messages, temperature=0, require_stop=True)
+        prompt, errors = compile_response(request, extract_json_object(reply))
+        if errors:
+            raise ValueError(" / ".join(errors))
         if self.cfg.cache_size > 0:
             with self._cache_lock:
                 self._cache[key] = prompt

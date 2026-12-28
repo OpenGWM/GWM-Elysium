@@ -1,11 +1,17 @@
 """Dialogue and action planning for a conversational avatar."""
 
 import json
+import re
+from collections.abc import Iterator
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import closing
 from dataclasses import dataclass, replace
 
 from gwm_elysium.harness import Turn
-from gwm_elysium.pe.api_client import Settings, call_chat
-from gwm_elysium.pe.compiler import extract_json_object
+from gwm_elysium.pe.api_client import Settings
+
+from .chat import completion, reply_lines
+from .phrasing import ACTION_IDS, CJK
 
 
 @dataclass(frozen=True)
@@ -26,31 +32,69 @@ class Performance:
     ambience: str = "Soft room tone."
 
 
-DIALOGUE = """Answer the visitor directly in character. Use the supplied facts for personal details.
+DIALOGUE = """Answer the visitor directly in character, using the supplied facts for personal details.
 The history contains only what the visitor heard. A reply may have been interrupted.
-Write one short spoken line that fits the clip, with no stage directions.
-Return a JSON object with two strings. "line" is exactly what to say in the requested
-language. "action" is one simultaneous, visible gesture in English, in the present tense.
-Do not include speaker labels, dialogue tags or captions."""
+Use the requested language. Write one or two short sentences (15 to 30 characters in Chinese).
+Do not include stage directions, captions, dialogue tags, emojis or speaker labels.
+Return only JSON in this order: {"a": "gesture ID", "d": ["first sentence", "second sentence"]}.
+Choose a single gesture ID, or write "custom:" followed by a short English movement.
+Gesture IDs: """ + ", ".join(ACTION_IDS)
 
-DIRECTION = """Turn the direction into a concrete action for a single portrait video.
-Return a JSON object with two English strings. "action" describes one visible gesture
-or camera movement in at most 25 words. "ambience" describes its environmental sounds
-in at most 15 words. Omit voices, dialogue and music. Keep the existing setting."""
+DIRECTION = """Rewrite the viewer instruction for a video model. Output exactly two lines, English only.
+Line 1: One sentence of at most 25 words describing the visible action or camera move.
+Line 2: One sentence of at most 15 words describing ambient and action sounds.
+Never mention voices, speech or silence."""
+
+# The dialogue model shares a GPU with the renderer. Serialize model calls, not video playback.
+DIALOGUE_QUEUE = ThreadPoolExecutor(max_workers=1, thread_name_prefix="avatar-chat")
 
 
-def model_reply(settings: Settings, system: str, context: dict, keys: tuple[str, str]) -> tuple[str, str]:
+def turn_settings(settings: Settings, *, max_tokens: int, timeout: float) -> Settings:
+    return replace(
+        settings,
+        max_tokens=max_tokens if settings.max_tokens == Settings.max_tokens else settings.max_tokens,
+        timeout=timeout if settings.timeout == Settings.timeout else settings.timeout,
+    )
+
+
+def stream_reply(
+    persona: Persona,
+    visitor: str,
+    settings: Settings,
+    *,
+    history: tuple[Turn, ...] = (),
+    duration_ms: int = 4000,
+    first_only: bool = False,
+) -> Iterator[Performance]:
+    """Start rendering the first sentence while the dialogue model finishes the turn."""
+    context = {
+        "facts": persona.facts,
+        "language": persona.language,
+        "seconds": duration_ms / 1000,
+        "setting": persona.setting,
+        "history": [{"visitor": t.user, "heard": t.heard, "interrupted": t.interrupted} for t in history[-3:]],
+        "visitor": visitor,
+    }
     messages = [
-        {"role": "system", "content": system},
+        {"role": "system", "content": persona.role + "\n" + DIALOGUE},
         {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
     ]
-    raw, _ = call_chat(settings, messages, temperature=0.3)
-    data = extract_json_object(raw)
-    for key in keys:
-        field = data.get(key)
-        if not isinstance(field, str) or not field.strip() or "<d>" in field or "</d>" in field:
-            raise ValueError(f"Avatar model must return plain text for {key}")
-    return data[keys[0]], data[keys[1]]
+    cfg = turn_settings(settings, max_tokens=110, timeout=5)
+    first: Future[Performance] = Future()
+
+    def collect():
+        with closing(reply_lines(cfg, messages, persona.language)) as lines:
+            head = Performance(*next(lines))
+            if first_only:
+                return [head]
+            first.set_result(head)
+            return [Performance(*item) for item in lines]
+
+    rest = DIALOGUE_QUEUE.submit(collect)
+    wait((first, rest), return_when=FIRST_COMPLETED)
+    if first.done():
+        yield first.result()
+    yield from rest.result()
 
 
 def plan_reply(
@@ -61,24 +105,26 @@ def plan_reply(
     history: tuple[Turn, ...] = (),
     duration_ms: int = 4000,
 ) -> Performance:
-    context = {
-        "facts": persona.facts,
-        "language": persona.language,
-        "seconds": duration_ms / 1000,
-        "setting": persona.setting,
-        "history": [{"visitor": t.user, "heard": t.heard, "interrupted": t.interrupted} for t in history[-3:]],
-        "visitor": visitor,
-    }
-    line, action = model_reply(settings, persona.role + "\n" + DIALOGUE, context, ("line", "action"))
-    return Performance(line, action)
+    """Plan a single clip and release the chat stream at the first playable line."""
+    parts = stream_reply(persona, visitor, settings, history=history, duration_ms=duration_ms, first_only=True)
+    return next(parts)
 
 
 def rewrite_action(persona: Persona, part: Performance, settings: Settings) -> Performance:
     """The direction model never receives the dialogue or the portrait."""
-    action, ambience = model_reply(
-        settings, DIRECTION, {"setting": persona.setting, "direction": part.action}, ("action", "ambience")
-    )
-    return replace(part, action=action, ambience=ambience)
+    context = {"setting": persona.setting, "direction": part.action}
+    messages = [
+        {"role": "system", "content": DIRECTION},
+        {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+    ]
+    cfg = turn_settings(settings, max_tokens=90, timeout=4)
+    raw = "".join(completion(cfg, messages, dialogue=False)).strip()
+    lines = [
+        re.sub(r"^line \d:\s*", "", line.strip(), flags=re.IGNORECASE) for line in raw.splitlines() if line.strip()
+    ]
+    if not lines or not lines[0] or CJK.search(" ".join(lines[:2])) or "<d>" in raw or "</d>" in raw:
+        raise ValueError("Expected an English action and ambient sounds")
+    return replace(part, action=lines[0], ambience=lines[1] if len(lines) > 1 else part.ambience)
 
 
 def compile_prompt(persona: Persona, part: Performance, *, identity_reference: bool = False) -> str:

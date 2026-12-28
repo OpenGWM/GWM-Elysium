@@ -56,7 +56,7 @@ def create_app(host):
     web = Path(__file__).parent / "web"
     app.mount("/static", StaticFiles(directory=web), name="static")
     attach_streams(app, host.sessions)
-    demo_dir = Path(args.assets_dir).resolve()
+    demo_dir = Path(args.assets_dir).resolve() if args.assets_dir else web / "demo_assets"
     width, height = aligned(args.width), aligned(args.height)
     decoder = "exact" if args.decode == "taeh3" and host.taeh3 is None else args.decode
 
@@ -169,7 +169,7 @@ def create_app(host):
 
         sample = None
         if body.source_mode == "sample":
-            sample = str(asset(demo_dir, body.sample_name, VIDEOS))
+            sample = str(asset(demo_dir, body.sample_name or "sample_webcam.mp4", VIDEOS))
         save_path = body.save_path(args.allow_save_dir)
         if sample and save_path and Path(save_path) == Path(sample).resolve():
             raise HTTPException(422, "The recording would overwrite its source video")

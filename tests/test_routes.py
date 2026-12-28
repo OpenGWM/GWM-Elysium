@@ -70,6 +70,7 @@ def test_multiref_timeline_uses_one_ordered_binding(tmp_path):
     request = CoreRequest("multi_va_edit", "Change the jacket.", pictures=tuple(media[1:]), video=media[0])
     result = prepare(request, "clip.mp4", events=(Cue("edit", 1200, "The jacket turns blue."),))
     assert result["task_id"] == "multiref_va_edit_events"
+    assert (result["sample_width"], result["sample_height"]) == (1344, 768)
     assert result["src_image_path"] == [str(path) for path in media[1:]]
     assert result["src_video_path"] == str(media[0])
 
@@ -184,6 +185,18 @@ def test_video_timing_contract_checked_before_api(tmp_path, monkeypatch):
     saved["qwen_chunk_presentation"] = "video_only"
     record = prepare(request, "clip.mp4", checkpoint=Checkpoint.read(adapter(tmp_path, **saved)), events=events)
     assert record["task_id"] == "general_v2v_events"
+    assert (record["sample_width"], record["sample_height"]) == (1344, 768)
+
+
+def test_edit_size_does_not_replace_custom_canvases_or_generation_defaults(tmp_path):
+    source = tmp_path / "input.mp4"
+    source.touch()
+    edit = CoreRequest("live_video_editing", "Make it rain.", video=source)
+    custom = prepare(edit, "out.mp4", width=832, height=480)
+    assert (custom["sample_width"], custom["sample_height"]) == (832, 480)
+    for task in (CoreRequest("t2v", "Rain."), CoreRequest("proxy_video_rendering", "Rain.", video=source)):
+        generated = prepare(task, "out.mp4")
+        assert (generated["sample_width"], generated["sample_height"]) == (896, 512)
 
 
 @pytest.mark.parametrize("field", ["audio_path", "src_audio_path"])

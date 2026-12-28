@@ -48,8 +48,8 @@ def main(argv=None) -> None:
     parser.add_argument("--receipts", type=Path, help="Recorded audio release and ASR timing for this case")
     parser.add_argument("--manifest", type=Path, help="StreamEval manifest.json for resolving asset IDs")
     parser.add_argument("--chunk-latents", type=int, default=5, help="Match the checkpoint chunk_latent_frames")
-    parser.add_argument("--width", type=int, default=896)
-    parser.add_argument("--height", type=int, default=512)
+    parser.add_argument("--width", type=int)
+    parser.add_argument("--height", type=int)
     parser.add_argument("--out", type=Path, help="Write a new directory containing timeline.json and requests.jsonl")
     args = parser.parse_args(argv)
 

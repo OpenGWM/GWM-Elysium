@@ -67,7 +67,7 @@ def _block_forward(self, hidden_states, rotary_emb):
     x = rms_norm(hidden_states, self.norm1.weight, self.norm1.eps, use_compile=compile_ops)
     q, k, v = F.linear(x, *self.qkv).unflatten(2, (3, attn.heads, -1)).unbind(2)
     q, k = rotate_qk(q, k, attn.norm_q.eps, attn.norm_k.eps, *rotary_emb, use_compile=compile_ops)
-    context = attention_utils.attention(q, k, v, attention_type=self.attention_type)
+    context = attention_utils.attention(q, k, v, attention_type=self.attention_type, packed=True)
     out = attn.to_out[0](context.flatten(2, 3).type_as(q))
     h, x = residual_norm(hidden_states, out, self.scale1, self.norm2.weight, self.norm2.eps, use_compile=compile_ops)
     y = self.ff.net[2](swiglu(self.ff.net[0].proj(x), use_compile=compile_ops))
@@ -138,7 +138,7 @@ def fuse_encoder(vae, compile_ops: bool | None = None):
 class GraphDecode:
     """Replay fixed-size codec windows on one worker, sharing a bounded CUDA graph pool."""
 
-    def __init__(self, decode, max_entries: int = 4):
+    def __init__(self, decode, max_entries: int = 3):
         self.decode = decode
         self.max_entries = max(1, max_entries)
         self.graphs = {}

@@ -20,8 +20,8 @@ class SamplingOptions:
     device: str = "cuda"
     seed: int = 42
     resume: bool = False
-    width: int = 896
-    height: int = 512
+    width: int | None = None
+    height: int | None = None
     frames: int = 124
     data_root: str | Path | None = None
     request_canvas: bool = False

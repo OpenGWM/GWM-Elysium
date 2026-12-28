@@ -26,6 +26,7 @@ def isolated_config(tmp_path, monkeypatch):
         "PE_API_MODEL",
         "PE_MAX_TOKENS",
         "OPENAI_BASE_URL",
+        "OPENAI_MODEL",
         "OPENAI_API_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
@@ -42,7 +43,10 @@ def test_gemini_opening_and_five_updates_use_only_released_text(monkeypatch):
 
     monkeypatch.setenv("PE_BASE_URL", "https://example.invalid/v1")
     monkeypatch.setenv("PE_API_KEY", "fixture")
-    assert Settings.load().model == LiveConditioningPlanner(PlannerConfig(mode="gemini")).model == "gemini-3.8-flash"
+    with pytest.raises(ValueError, match="PE_MODEL"):
+        Settings.load()
+    assert Settings.for_live().model == "Qwen3-VL-8B-Instruct"
+    assert Settings.load(backend="gemini").model == LiveConditioningPlanner(PlannerConfig(mode="gemini")).model
     scene = CoreRequest("text_to_av", "A boat at a pier. Water laps against the hull.")
     cues = tuple(Cue(f"P{i}", i * 30000, f"Turn toward buoy number {i}.") for i in range(1, 6))
     opening = {
@@ -155,7 +159,7 @@ def test_browser_can_use_source_only_edits_before_an_api_is_configured():
     assert pe.compile_live_edit("Make it colder.", strict=True)["effective_backend"] == "template"
 
 
-def test_reference_target_survives_model_revision(monkeypatch):
+def test_reference_target_mismatch_fails_without_automatic_revision(monkeypatch):
     planner = LiveConditioningPlanner(PlannerConfig(mode="api", api_base="https://example.invalid/v1"))
     refs = [{"pil": Image.new("RGB", (32, 32)), "source_target": "the left jacket"}]
     subject = REFERENCE_REPLY["subjects"][0]
@@ -167,6 +171,9 @@ def test_reference_target_survives_model_revision(monkeypatch):
 
     send = Mock(side_effect=[replacement("the right hat"), replacement("the left jacket")])
     monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
+    with pytest.raises(RuntimeError, match="Reference planning failed"):
+        planner.compile_live_edit("Change the jacket.", refs=refs, strict=True)
+    assert send.call_count == 1
     result = planner.compile_live_edit("Change the jacket.", refs=refs, strict=True)
     assert send.call_count == 2
     assert "replace the left jacket in <Video 1>" in result["compiled_prompt"]

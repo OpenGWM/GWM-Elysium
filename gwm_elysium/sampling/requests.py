@@ -11,7 +11,7 @@ from gwm_elysium.core.ar.temporal_geometry import aligned_latent_frames, h3_pixe
 from gwm_elysium.core.ar.timed_events import check_event_grid, request_events, timed_event_metadata
 from gwm_elysium.core.data import inference_bucket, load_sample
 from gwm_elysium.core.media_io import save_video
-from gwm_elysium.core.tasks import TASKS, TaskSpec, adapt_record, image_paths
+from gwm_elysium.core.tasks import TASKS, TaskSpec, adapt_record, canvas_size, image_paths
 from gwm_elysium.pipeline.constants import MINIMAX_H3_FPS
 from gwm_elysium.pipeline.latents import video_latent_num_frames
 
@@ -103,7 +103,8 @@ class Request:
         if manifest is None or options.request_canvas:
             frames, height, width = (int(record[f"sample_{axis}"]) for axis in ("frames", "height", "width"))
         else:
-            frames, height, width = options.frames, options.height, options.width
+            frames = options.frames
+            width, height = canvas_size(task, options.width, options.height)
 
         events = request_events(record, task) if record.get("events") is not None else []
         if events:

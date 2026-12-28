@@ -7,6 +7,7 @@ from pathlib import Path
 
 from gwm_elysium.core.checkpoint import ROPE_MODES
 from gwm_elysium.pe import Settings
+from gwm_elysium.tasks import EDIT_SIZE
 
 # Total GPUs mapped to the number of GPUs reserved for encoding and decoding.
 HOST_GPUS = {1: 0, 4: 2, 8: 1, 16: 2}
@@ -41,16 +42,20 @@ def profile_defaults(name):
     return {key: value for key, value in settings.items() if value is not None}
 
 
+def kv_limit(width, height, sp, low_vram):
+    if not low_vram:
+        return 16
+    if sp <= 2:
+        return 2 if width * height >= 1024 * 576 else 4
+    return 4 if width * height >= 1344 * 768 else 16
+
+
 def hardware_defaults(args, vram_gib):
-    """Resolve automatic dimensions only after probing the host GPU."""
-    compact = vram_gib < 70 or args.gpus == 1
-    if not args.width:
-        size = (1344, 768) if args.mode == "quality" else (1024, 576)
-        args.width, args.height = (832, 480) if compact else size
+    """Fit automatic history to the selected canvas, including finite file sessions."""
     if not args.kv_window:
-        args.kv_window = 6 if args.gpus == 1 else 8
-        if compact and args.gpus == 4:
-            args.kv_window = 4
+        sp = args.gpus - HOST_GPUS[args.gpus]
+        limit = kv_limit(args.width, args.height, sp, vram_gib < 70)
+        args.kv_window = min(6 if args.gpus == 1 else 8, limit)
 
 
 def parse_args(argv=None):
@@ -79,7 +84,7 @@ def parse_args(argv=None):
     server.add_argument("--port", type=int, default=8000)
     server.add_argument("--cors-origins", default="", help="Comma-separated allowed origins")
     server.add_argument("--ws-ping-interval", type=float, default=0, help="Seconds between pings, 0 disables them")
-    server.add_argument("--assets-dir", default="demo_assets", help="Folder of user-provided MP4 inputs")
+    server.add_argument("--assets-dir", help="Use a custom media directory instead of the packaged examples")
     server.add_argument("--allow-save-dir", default="", help="Allow server-side saves to this directory")
 
     file = p.add_argument_group("quality render")
@@ -90,7 +95,7 @@ def parse_args(argv=None):
     file.add_argument("--ref", action="append", default=[], metavar="PATH[:ROLE[:TARGET[:DESCRIPTION]]]")
 
     sampling = p.add_argument_group("sampling")
-    sampling.add_argument("--width", type=int, default=0, help="Canvas width in pixels (0 for automatic)")
+    sampling.add_argument("--width", type=int, default=0, help="Canvas width in pixels (default 1344)")
     sampling.add_argument("--height", type=int, default=0)
     sampling.add_argument("--video-shift", type=float, default=12.0)
     sampling.add_argument("--audio-shift", type=float, default=3.0)
@@ -142,6 +147,9 @@ def parse_args(argv=None):
     profile = known.profile or ("1gpu_h200" if (world or known.gpus) == 1 else None)
     if profile and not {"-h", "--help"}.intersection(remaining):
         defaults = profile_defaults(profile)
+        if not known.profile:
+            # Automatic device selection leaves the planner to the requested mode.
+            defaults.pop("pe", None)
         unknown = defaults.keys() - {action.dest for action in p._actions}
         if unknown:
             p.error("Unknown profile options: " + ", ".join(sorted(unknown)))
@@ -159,6 +167,8 @@ def resolve_mode(p, args):
     gpus_per_node(args.gpus, args.nodes)
     if (args.width == 0) != (args.height == 0) or any(n < 0 or n % 32 for n in (args.width, args.height)):
         p.error("Set width and height together in multiples of 32")
+    if not args.width:
+        args.width, args.height = EDIT_SIZE
     if args.kv_window < 0 or args.refresh_chunks < 3:
         p.error("Use a nonnegative KV window and at least three refresh chunks")
     if args.fused is None:

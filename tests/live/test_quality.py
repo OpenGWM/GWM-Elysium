@@ -88,6 +88,6 @@ def test_references_and_hardware_defaults(tmp_path):
     assert (item["role"], item["source_target"], item["description"]) == ("clothing", "coat", "color: blue")
     args = parse_args([*BASE, "--gpus", "4"])
     hardware_defaults(args, 45)
-    assert (args.width, args.height, args.kv_window, args.pe) == (832, 480, 4, "fast")
+    assert (args.width, args.height, args.kv_window, args.pe) == (1344, 768, 2, "fast")
     with pytest.raises(SystemExit):
         parse_args([*BASE, "--mode", "quality", "--input", "test.mp4"])

@@ -115,7 +115,7 @@ Set the variables below in your shell or copy [`.env.example`](../.env.example) 
 | --- | --- |
 | `PE_BASE_URL` | Base URL of the chat service |
 | `PE_API_KEY` | Credential for the configured endpoint |
-| `PE_MODEL` | Model ID for `rewrite` and `--pe api`. Defaults to `gemini-3.8-flash`. |
+| `PE_MODEL` | Model ID required by the standalone planner and offline generation with `--pe api`. |
 | `PE_MAX_TOKENS` | Response token limit for offline planning. Defaults to `8192`. |
 
 With `generate` or `live`, `--pe api` uses `PE_MODEL`. Use `--pe gemini` or `--pe qwen4` to select a model explicitly.

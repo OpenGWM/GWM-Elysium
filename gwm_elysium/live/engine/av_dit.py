@@ -107,7 +107,7 @@ class AVOmniDiT:
         self.dist_vae_dec = vae
         decode = torch.nn.Sequential(vae.post_quant_conv, vae.decoder)
         if self.args.graph and not self.runtime.low_vram:
-            self.tile_graph = GraphDecode(decode, max_entries=3)
+            self.tile_graph = GraphDecode(decode)
         self.decode_tiles = self.tile_graph or decode
         if self.r == 0:
             log(self.rank, f"VAE tile decoder ready in {time.time() - t0:.1f}s")

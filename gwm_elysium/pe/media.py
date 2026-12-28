@@ -10,12 +10,16 @@ import av
 from PIL import Image, ImageOps
 
 
+def encode_jpeg(rgb: Image.Image, quality: int) -> str:
+    buf = io.BytesIO()
+    rgb.save(buf, "JPEG", quality=quality)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def jpeg_data_url(image: Image.Image, max_side: int) -> str:
     rgb = image.convert("RGB")
     rgb.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
-    buf = io.BytesIO()
-    rgb.save(buf, "JPEG", quality=88)
-    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    return encode_jpeg(rgb, quality=88)
 
 
 def encode_image_data_url(path: Path, max_side: int = 1024) -> str:

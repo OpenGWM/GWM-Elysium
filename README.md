@@ -179,7 +179,7 @@ gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
 
 https://github.com/user-attachments/assets/305fec14-716f-45a1-973f-af7d9a99bd40
 
-Launch the server from the repository root. The default planner runs locally.
+Launch the server from the repository root. Video editing defaults to **1344 × 768** for both live sessions and complete files. The default planner runs locally.
 
 ```bash
 gwm-elysium live --profile 1gpu_h200 \

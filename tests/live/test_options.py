@@ -2,9 +2,31 @@
 
 import pytest
 
-from gwm_elysium.live.options import parse_args
+from gwm_elysium.live.options import hardware_defaults, parse_args
 
 BASE = ["--model-dir", "base", "--checkpoint", "adapter"]
+FILE = ["--mode", "quality", "--input", "in.mp4", "--output", "out.mp4", "--instruction", "Change the lighting."]
+
+
+@pytest.mark.parametrize("mode, fused, crf", [([], 1, 16), (FILE, 0, 10)])
+@pytest.mark.parametrize(
+    "profile, vram, window", [("1gpu_h200", 140, 6), ("4gpu_ada", 48, 2), ("8gpu_h200", 140, 8), ("16gpu_h200", 140, 8)]
+)
+def test_edit_profiles_default_to_768p(monkeypatch, mode, fused, crf, profile, vram, window):
+    monkeypatch.delenv("WORLD_SIZE", raising=False)
+    args = parse_args([*BASE, "--profile", profile, *mode])
+    hardware_defaults(args, vram)
+    assert (args.width, args.height) == (1344, 768)
+    assert (args.decode, args.fused, args.crf) == ("exact", fused, crf)
+    assert (args.kv_window, args.refresh_chunks, args.audio) == (window, 9, 1)
+
+
+@pytest.mark.parametrize("profile", ["1gpu_h200", "8gpu_h200"])
+def test_explicit_h200_profiles_select_fast_planning(profile, monkeypatch):
+    monkeypatch.setenv("PE_BASE_URL", "https://example.invalid/v1")
+    flags = [*BASE, *FILE, "--profile", profile]
+    assert parse_args(flags).pe == "fast"
+    assert parse_args([*flags, "--pe", "auto"]).pe == "api"
 
 
 @pytest.mark.parametrize("gpus, sharded", [(1, 0), (4, 0), (8, 1), (16, 1)])

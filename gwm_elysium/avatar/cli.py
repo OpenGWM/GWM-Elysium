@@ -16,7 +16,7 @@ def endpoint(prefix: str, model: str) -> Settings:
     url = os.getenv(f"{prefix}_BASE_URL")
     if not url:
         raise ValueError(f"Set {prefix}_BASE_URL for this avatar model")
-    return Settings(url, os.getenv(f"{prefix}_MODEL", model), os.getenv(f"{prefix}_API_KEY", ""), max_tokens=512)
+    return Settings(url, os.getenv(f"{prefix}_MODEL", model), os.getenv(f"{prefix}_API_KEY", ""))
 
 
 def main(argv=None):

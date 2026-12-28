@@ -137,7 +137,8 @@ class DiTLayers:
     def attend(self, q, k, v):
         kv_k = k.view(1, -1, self.h, self.d)
         kv_v = v.view(1, -1, self.h, self.d)
-        return self.attention(q, kv_k, kv_v)
+        dense = self.kv_backend is not None and q.dtype == DT
+        return self.attention(q, kv_k, kv_v, packed=not dense)
 
     def block(self, i: int, h, mods, index, cos, sin, L, keys_fn, attn_fn=None):
         from gwm_elysium.models.transformer_layers import select_rows
@@ -186,6 +187,7 @@ class DiTLayers:
                 q,
                 K.view(1, -1, at.heads, self.d),
                 V.view(1, -1, at.heads, self.d),
+                packed=True,
             )
             x = x + at.to_out[1](at.to_out[0](o.flatten(2, 3).type_as(q)))
             x = x + blk.ff(blk.norm2(x))

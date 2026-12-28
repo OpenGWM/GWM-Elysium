@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from gwm_elysium.avatar import AvatarSession, LocalRenderer, Performance, Persona, pe
+from gwm_elysium.avatar import AvatarSession, LocalRenderer, Performance, Persona
 from gwm_elysium.cli import main
 from gwm_elysium.pe.api_client import Settings
 
@@ -16,7 +16,7 @@ from gwm_elysium.pe.api_client import Settings
 def test_scripted_pe_keeps_exact_words_and_never_needs_chat(tmp_path, monkeypatch, capsys):
     portrait = tmp_path / "face.png"
     Image.new("RGB", (32, 64)).save(portrait)
-    monkeypatch.setattr(pe, "call_chat", lambda *a, **kw: pytest.fail("Unexpected model call"))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **kw: pytest.fail("Unexpected model call"))
     base = ["avatar", "--portrait", str(portrait), "--dry-run"]
     line = "好的，明天  8 点见！"
     main([*base, "--say", line, "--action", "The speaker waves."])
@@ -41,16 +41,20 @@ def test_interruption_preserves_only_the_visible_frame_and_audible_prefix(tmp_pa
     assert not session.played("a", "At six tonight.", 1700, visible_frame="unseen.png", finished=True)
     assert session.reply("a", Performance("Late"), 1700, "late.mp4", visible_frame="old.png") is None
 
-    def chat(settings, messages, temperature):
+    def chat(req, timeout):
+        body = json.loads(req.data)
+        messages = body["messages"]
+        assert (body["temperature"], body["max_tokens"], timeout) == (0.7, 180, 8)
         assert role.role in messages[0]["content"]
         request = json.loads(messages[1]["content"])
         assert request["visitor"] == "And tomorrow?"
         assert request["facts"] == list(role.facts)
         assert request["history"] == [{"visitor": "When do you close?", "heard": "At six", "interrupted": True}]
-        return '{"line":"At six again.","action":"The guide smiles."}', "id"
+        answer = {"content": '{"line":"At six again.","action":"The guide smiles."}'}
+        return BytesIO(json.dumps({"choices": [{"message": answer}]}).encode())
 
-    monkeypatch.setattr(pe, "call_chat", chat)
-    answer = session.plan(Settings("http://localhost", "chat", ""))
+    monkeypatch.setattr("urllib.request.urlopen", chat)
+    answer = session.plan(Settings("http://localhost", "chat", "", max_tokens=180, timeout=8))
     clip = session.reply("b", answer, 2100, "b.mp4")
     assert clip and clip.first_frame == visible and clip.portrait == Path("portrait.png")
     assert "<d>[English] At six again.</d>" in clip.prompt
@@ -68,18 +72,21 @@ def test_action_model_receives_only_stage_direction(monkeypatch, tmp_path, capsy
 
     def urlopen(request, timeout):
         body = json.loads(request.data)
-        assert body["response_format"] == {"type": "json_object"}
+        assert body["chat_template_kwargs"] == {"enable_thinking": False}
         if request.full_url == "http://localhost:8001/v1/chat/completions":
+            assert (body["temperature"], body["max_tokens"], timeout) == (0.7, 110, 5)
             assert request.get_header("Authorization") == "Bearer chat-only"
-            assert body["chat_template_kwargs"] == {"enable_thinking": False}
-            answer = {"line": "早上好。", "action": "挥手"}
+            assert body["response_format"] == {"type": "json_object"} and body["stream"]
+            answer = json.dumps({"a": "wave", "d": ["早上好。"]})
         else:
             assert request.full_url == "http://localhost:8002/v1/chat/completions"
+            assert (body["temperature"], body["max_tokens"], timeout) == (0.2, 90, 4)
             assert not request.get_header("Authorization")
             context = json.loads(body["messages"][1]["content"])
-            assert context == {"direction": "挥手", "setting": Persona.setting}
-            answer = {"action": "The speaker waves.", "ambience": "Leaves rustle."}
-        data = {"choices": [{"message": {"content": json.dumps(answer)}}]}
+            assert context == {"direction": "She waves at the camera with a bright smile", "setting": Persona.setting}
+            assert "response_format" not in body and "stream" not in body
+            answer = "Line 1: The speaker waves.\nLine 2: Leaves rustle."
+        data = {"choices": [{"message": {"content": answer}}]}
         return BytesIO(json.dumps(data).encode())
 
     monkeypatch.setattr("urllib.request.urlopen", urlopen)

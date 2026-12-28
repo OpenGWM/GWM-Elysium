@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from ..tasks import FIRST_FRAME, PROXY, REFERENCE_TASKS, SAMPLER_TASKS, Task, sampler_id
+from ..tasks import EDIT_SIZE, FIRST_FRAME, GENERATION_SIZE, PROXY, REFERENCE_TASKS, SAMPLER_TASKS, Task, sampler_id
 from ..tasks import TASKS as PAPER_TASKS
 
 
@@ -36,6 +36,12 @@ TASKS = {
 TASKS.update(
     {f"{name}_events": replace(task, task_id=f"{name}_events", text_events=True) for name, task in TASKS.items()}
 )
+
+
+def canvas_size(task: TaskSpec | None, width: int | None, height: int | None) -> tuple[int, int]:
+    """Only source-video edits use the editing canvas. Proxy video controls generation."""
+    w, h = EDIT_SIZE if task and task.source_video else GENERATION_SIZE
+    return w if width is None else width, h if height is None else height
 
 
 def _path(root, value):

@@ -1,9 +1,8 @@
 # Single-Node 8-GPU Profile (8x H200 140 GiB) — 1 Host GPU 0 + 7 DiT SP=7
 gpus: 8
-width: 1344
-height: 768
 kv_window: 8
 decode: exact
+pe: fast
 fp8: true
 graph: true
 attn_split: true

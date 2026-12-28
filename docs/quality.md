@@ -9,14 +9,14 @@ gwm-elysium live --mode quality --profile 1gpu_h200 \
   --instruction "Change the cyclist's jacket to green." --seed 42
 ```
 
-The native VAE decodes the full sequence and trims the final padding. The output is an H.264 MP4 (BT.709, default CRF 10) with a new 32 kHz stereo soundtrack generated from the prompt. Use `--audio 0` for silent output.
+All profiles default to **1344 × 768**. Set both `--width` and `--height` to change the output size. The native VAE uses exact decoding and trims the final padding. The output is an H.264 MP4 (BT.709, default CRF 10) with a new 32 kHz stereo soundtrack generated from the prompt. Use `--audio 0` for silent output.
 
 ## Supply references
 
 Source-only edits use the local fast path. For reference-guided editing, use `--pe fast` to bind pictures locally by role and target.
 
 ```bash
-gwm-elysium live --mode quality --gpus 8 --width 832 --height 480 \
+gwm-elysium live --mode quality --profile 8gpu_h200 \
   --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" \
   --input ride.mp4 --output outputs/jacket.mp4 --pe fast \
   --ref "jacket.jpg:clothing:the cyclist's jacket:green rain shell" \
@@ -25,7 +25,7 @@ gwm-elysium live --mode quality --gpus 8 --width 832 --height 480 \
 
 Supply up to four pictures in order with `--ref "path[:role[:target[:description]]]"`.
 
-With references, `--pe auto` uses the [configured endpoint](rewriter.md#configure-gemini) when `PE_BASE_URL` or `--pe-api-base` is set. Otherwise it plans locally. A remote model receives the first source frame, instruction and pictures. Quality mode stops if the plan fails verification. See [planner options](live.md#choose-the-conditioning-planner) for local models or the [Standalone Conditioning Planner](rewriter.md) for multi-frame inputs.
+The one- and eight-GPU H200 profiles select `--pe fast`. With references, `--pe auto` uses the [configured endpoint](rewriter.md#configure-gemini) when you export `PE_BASE_URL` or pass `--pe-api-base`. Otherwise it plans locally. A remote model receives the first source frame, instruction and pictures. Quality mode stops if the plan fails verification. See [planner options](live.md#choose-the-conditioning-planner) for local models or the [Standalone Conditioning Planner](rewriter.md) for multi-frame inputs.
 
 ## Inspect and replay
 

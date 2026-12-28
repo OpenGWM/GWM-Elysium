@@ -296,7 +296,7 @@ def test_launch_uses_packaged_profiles(monkeypatch):
     monkeypatch.setattr(cli.subprocess, "call", commands.append)
     args = ["live", "--model-dir", "base", "--checkpoint", "adapter"]
     parsed = cli.main(args)
-    assert parsed.gpus == 1 and parsed.pe == "fast" and parsed.width == 832
+    assert parsed.gpus == 1 and parsed.pe == "fast" and parsed.width == 1344
     assert not commands
     for n, profile, flags in [(4, "4gpu_ada", ["--pe", "off"]), (8, "8gpu_h200", ["--pe", "off"])]:
         cli.main([*args, "--profile", profile, *flags])

@@ -23,8 +23,8 @@ from .pe.infer import task_parser
 
 def generation_args(parser):
     parser.add_argument("--model-dir", type=Path, help="Local Ref2VA base (defaults to GWM_MODEL_ROOT or snapshot)")
-    parser.add_argument("--width", type=int, default=896)
-    parser.add_argument("--height", type=int, default=512)
+    parser.add_argument("--width", type=int, help="Output width (editing 1344, generation 896)")
+    parser.add_argument("--height", type=int, help="Output height (editing 768, generation 512)")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-packed-tokens", type=int, help="Token budget for long or high-resolution clips")
@@ -145,6 +145,11 @@ def live_command(argv):
     from .live.options import parse_args
 
     args = parse_args(argv)
+    os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+    os.environ.setdefault("NCCL_GRAPH_REGISTER", "0")
+    async_errors = os.environ.setdefault("TORCH_NCCL_ASYNC_ERROR_HANDLING", os.getenv("NCCL_ASYNC_ERROR_HANDLING", "1"))
+    os.environ.setdefault("NCCL_ASYNC_ERROR_HANDLING", async_errors)
     if args.gpus > 1 and "LOCAL_RANK" not in os.environ:
         launch = ["--standalone"]
         if args.nodes > 1:

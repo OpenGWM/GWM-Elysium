@@ -127,7 +127,7 @@ class ChunkSampler:
         v2v_kv,
         defer_commit: bool = False,
     ):
-        """Run the four coupled video and audio steps for one source chunk."""
+        """Denoise a source chunk and commit its clean prediction to the session."""
         from gwm_elysium.pipeline.latents import patchify_video_latents
 
         S, m, dev = session, self.model, self.dev
@@ -220,7 +220,8 @@ class ChunkSampler:
             cur_a = torch.empty((0, 32), device=dev, dtype=torch.float32)
 
         ts_v, ts_a = self.tables.schedule(video_shift, audio_shift, nA > 0)
-        n_eff = len(ts_v)
+        # One noise-to-clean step captures the same graph as a full four-step rollout.
+        n_eff = 1 if S.warmup else len(ts_v)
 
         for k in range(n_eff):
             tv0, ta0 = ts_v[k], ts_a[k]

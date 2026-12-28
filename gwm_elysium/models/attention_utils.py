@@ -60,6 +60,27 @@ def visibility(q, k, q_lens, k_lens, causal, window_size):
     return visible.reshape(-1, 1, rows, keys)
 
 
+def packed_flash(backend, q, k, v, *, causal, softmax_scale):
+    """Run the varlen kernel on equal-length batches without synchronizing during graph capture."""
+    batch, rows = q.shape[:2]
+    keys = k.shape[1]
+    offsets = torch.arange(batch + 1, device=q.device, dtype=torch.int32)
+    out = backend.flash_attn_varlen_func(
+        q=q.flatten(0, 1),
+        k=k.flatten(0, 1),
+        v=v.flatten(0, 1),
+        cu_seqlens_q=offsets * rows,
+        cu_seqlens_k=offsets * keys,
+        max_seqlen_q=rows,
+        max_seqlen_k=keys,
+        causal=causal,
+        softmax_scale=softmax_scale,
+        deterministic=torch.are_deterministic_algorithms_enabled(),
+    )
+    output = out[0] if isinstance(out, (tuple, list)) else out
+    return output.unflatten(0, (batch, rows))
+
+
 def attention(
     q,
     k,
@@ -67,6 +88,7 @@ def attention(
     *,
     attention_type=None,
     fa_version=None,
+    packed=False,
     q_lens=None,
     k_lens=None,
     attn_mask=None,
@@ -76,7 +98,7 @@ def attention(
     q_scale=None,
     dropout_p=0.0,
 ):
-    """Attend over [batch, rows, heads, channels]. Unpadded video chunks use the dense fast path."""
+    """Attend over [batch, rows, heads, channels] using the caller's choice of FlashAttention layout."""
     dtype = q.dtype
     q, k = q.to(v.dtype), k.to(v.dtype)
     if q_scale is not None:
@@ -87,6 +109,8 @@ def attention(
         # Some Hopper builds support BF16 only. The video decoder uses FP16.
         backend = fa3 if fa_version != 2 and fa3 is not None and v.dtype == torch.bfloat16 else fa2
         if backend is not None:
+            if packed:
+                return packed_flash(backend, q, k, v, causal=causal, softmax_scale=softmax_scale).to(dtype)
             out = backend.flash_attn_func(q, k, v, causal=causal, softmax_scale=softmax_scale)
             return (out[0] if isinstance(out, (tuple, list)) else out).to(dtype)
 

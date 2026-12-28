@@ -1,37 +1,41 @@
-export const PRESETS = [
-  {
-    id: "vfx_head_fire", category: "vfx", featured: true,
-    title: "头上燃起烈焰", subtitle: "Head on Fire VFX", badge: "🔥 烈焰呼啸",
-    gradient: "linear-gradient(135deg, #451008 0%, #c2410c 52%, #facc15 100%)", icon: "flame",
-    instruction: "A halo of golden flames flickers above the person's head. Warm light falls on the face and shoulders.",
-    sound_hint: "Lively crackling and roaring whoosh of blazing flames burning right above the head with crisp popping embers.",
-    music_hint: "N/A"
-  },
-  {
-    id: "wardrobe_hanfu", category: "wardrobe", featured: true,
-    title: "青花刺绣汉服", subtitle: "Embroidered Hanfu", badge: "👔 换装",
-    gradient: "linear-gradient(135deg, #172554, #2563eb, #bfdbfe)", icon: "petal",
-    instruction: "Dress the person in an ivory Hanfu robe embroidered with blue flowers. Keep their face, hair, motion and surroundings unchanged.",
-    sound_hint: "Soft rustling of silk sleeves as the person moves."
-  },
-  {
-    id: "rainy_street", category: "scene", featured: true,
-    title: "霓虹雨夜", subtitle: "Rainy Street", badge: "🌧️ 换背景",
-    gradient: "linear-gradient(135deg, #172554, #6b21a8, #0891b2)", icon: "storm",
-    instruction: "Replace the background with a city street at night. Neon signs reflect in puddles. Preserve the person's pose and movement.",
-    sound_hint: "Rain patters on the pavement over faint traffic."
-  },
-  {
-    id: "ink_style", category: "style", featured: true,
-    title: "水墨画", subtitle: "Ink Wash", badge: "🎨 画风",
-    gradient: "linear-gradient(135deg, #111827, #475569, #94a3b8)", icon: "ink",
-    instruction: "Render the scene in flowing black ink on textured rice paper, preserving the framing and movement."
-  }
-];
+import { apiUrl, request } from "./api.js";
 
 export const ART_ICONS = {
   flame: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><path d="M34 6c2 11-8 16-8 26 0 6 4 10 9 10 6 0 10-5 10-12 0-5-2-9-4-12 8 6 13 15 13 24 0 11-10 18-22 18S10 53 10 41c0-13 10-22 15-27 0 6 3 9 6 10-1-7 1-13 3-18z" fill="#fde047" stroke="#fff7ed" stroke-width="2"/><path d="M32 30c4 5 7 9 7 15 0 5-3 9-7 9s-8-4-8-9c0-6 4-10 8-15z" fill="#fb923c"/></svg>`,
+  bolt: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><path d="M36 6L14 36h16l-4 22 24-31H34l2-21z" fill="#7dd3fc" stroke="#e0f2fe" stroke-width="2.5" stroke-linejoin="round"/></svg>`,
+  snow: `<svg class="art-ico" viewBox="0 0 64 64" fill="none" stroke="#e0f2fe" stroke-width="3" stroke-linecap="round"><path d="M32 8v48M11 20l42 24M53 20L11 44"/><circle cx="32" cy="32" r="7" fill="rgba(186,230,253,0.4)"/></svg>`,
   petal: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><path d="M32 10c8 6 12 14 10 22-8 2-16-2-22-10 4-7 8-10 12-12z" fill="#fbcfe8"/><path d="M46 28c6 7 7 15 3 22-8-1-15-6-19-14 5-5 10-8 16-8z" fill="#f9a8d4"/><path d="M16 34c8 1 14 6 17 15-7 4-15 3-21-3 0-5 2-9 4-12z" fill="#fce7f3"/></svg>`,
+  spark: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="20" stroke="#fde68a" stroke-width="2" stroke-dasharray="5 4"/><path d="M32 10l4 18 18 4-18 4-4 18-4-18-18-4 18-4 4-18z" fill="#fef08a"/></svg>`,
+  shield: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><path d="M32 8l20 8v15c0 13-8 21-20 25C20 52 12 44 12 31V16l20-8z" fill="rgba(34,211,238,0.28)" stroke="#67e8f9" stroke-width="2.5"/><path d="M24 32l6 6 12-13" stroke="#cffafe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  helmet: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="20" fill="rgba(226,232,240,0.22)" stroke="#f1f5f9" stroke-width="2.5"/><rect x="19" y="22" width="26" height="16" rx="8" fill="#0f172a" stroke="#93c5fd" stroke-width="2"/></svg>`,
   storm: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><path d="M18 36h28a10 10 0 0 0 2-19.8A14 14 0 0 0 20 19a9 9 0 0 0-2 17z" fill="#cbd5e1"/><path d="M33 36l-7 13h8l-4 10 12-15h-8l4-8z" fill="#fde047"/></svg>`,
+  cabin: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><path d="M10 32L32 14l22 18" stroke="#fef3c7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="17" y="30" width="30" height="22" rx="2" fill="rgba(251,191,36,0.28)" stroke="#fde68a" stroke-width="2"/><rect x="27" y="38" width="10" height="14" rx="2" fill="#f59e0b"/></svg>`,
+  torii: `<svg class="art-ico" viewBox="0 0 64 64" fill="none" stroke="#ffe4e6" stroke-width="3.2" stroke-linecap="round"><path d="M10 18c14 4 30 4 44 0M14 27h36M21 20v32M43 20v32"/></svg>`,
+  brush: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><circle cx="24" cy="24" r="10" stroke="#fde047" stroke-width="2.5" stroke-dasharray="4 3"/><circle cx="44" cy="20" r="6" fill="#fef08a"/><path d="M10 48c10-10 20-4 28-10s12-8 16-2" stroke="#93c5fd" stroke-width="3.5" stroke-linecap="round"/></svg>`,
   ink: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><path d="M10 46c10-18 18-24 24-12 6-10 14-14 20 12H10z" fill="rgba(255,255,255,0.22)" stroke="#f4f4f5" stroke-width="2"/><circle cx="44" cy="18" r="6" fill="#ef4444"/></svg>`,
+  code: `<svg class="art-ico" viewBox="0 0 64 64" fill="none" stroke="#86efac" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 22L12 32l10 10M42 22l10 10-10 10M35 16l-6 32"/></svg>`
 };
+
+export function readImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+async function loadReference({ demo_name, source_target, ...binding }) {
+  const response = await fetch(apiUrl(`/static/demo_assets/${demo_name}`));
+  if (!response.ok) throw new Error(demo_name);
+  const image_b64 = await readImage(await response.blob());
+  return { ...binding, source_target: source_target ?? "", image_b64 };
+}
+
+export async function loadPresets() {
+  const presets = await request("/static/demo_assets/presets.json");
+  return Promise.all(presets.map(async preset => ({
+    ...preset,
+    refs: await Promise.all(preset.refs.map(loadReference)),
+  })));
+}

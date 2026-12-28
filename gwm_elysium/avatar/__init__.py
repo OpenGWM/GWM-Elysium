@@ -1,6 +1,6 @@
 """Portrait-conditioned dialogue and scripted clips."""
 
-from .pe import Performance, Persona, compile_prompt, plan_reply, rewrite_action
+from .pe import Performance, Persona, compile_prompt, plan_reply, rewrite_action, stream_reply
 from .session import AvatarSession, Clip, LocalRenderer
 
 __all__ = [
@@ -12,4 +12,5 @@ __all__ = [
     "compile_prompt",
     "plan_reply",
     "rewrite_action",
+    "stream_reply",
 ]

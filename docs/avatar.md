@@ -41,7 +41,13 @@ gwm-elysium avatar --portrait portrait.png --say '这边请。' \
   --action '微笑，伸手指向左侧。' --rewrite-action --dry-run
 ```
 
-Set `AVATAR_CHAT_API_KEY` and `AVATAR_PE_API_KEY` if required. `--dry-run` skips rendering but still calls the services selected by `--ask` or `--rewrite-action`.
+Set `AVATAR_CHAT_API_KEY` and `AVATAR_PE_API_KEY` if required. The two services keep separate credentials. To use replicas of the same model, list their base URLs separated by commas in the corresponding environment variable. The last working replica is tried first.
+
+The chat service streams a JSON object such as `{"a":"wave","d":["欢迎来参观。","展厅六点关门。"]}`. The planner expands the gesture ID and returns the first playable line as soon as both fields are available. A single `--ask` command renders that line and closes the stream. The planner also accepts a complete JSON response from a non-streaming server. It retries once if the model fails before the first usable line. Later failures leave the delivered line intact.
+
+The optional action model returns two English lines, the visible action followed by ambient sounds. Dialogue uses temperature 0.7, a 110-token budget and a five-second timeout. Action rewriting uses temperature 0.2, 90 tokens and four seconds.
+
+`--dry-run` skips rendering but still calls the services selected by `--ask` or `--rewrite-action`.
 
 ## Handle interruptions
 
@@ -68,6 +74,31 @@ render(listening)
 - For automatic replies, replace `Performance(...)` with `session.plan(settings)`, using `gwm_elysium.pe.Settings` for the chat endpoint. The planner receives the current question and up to three previous turns with the speech the visitor heard.
 - Pass the cumulative transcript and last displayed frame to `played`. Set `finished=True` when the reply ends. If a listening shot played, pass its last displayed frame to `reply` as `visible_frame`.
 - On interruption, call `begin` for the new turn and stop the old playback queue. The session ignores stale replies and receipts. Discard any old clips that finish rendering later.
+
+### Render a multi-clip reply
+
+Use `session.plan_stream(settings)` to start the first clip while the planner finishes the next lines. For Chinese, the planner groups short phrases into roughly 14 characters per clip. It yields at most three clips. Feed the first part to `reply` once, then use `clip` for the remaining parts.
+
+```python
+from gwm_elysium.pe import Settings
+
+settings = Settings(
+    os.environ["AVATAR_CHAT_BASE_URL"], os.environ["AVATAR_CHAT_MODEL"], os.getenv("AVATAR_CHAT_API_KEY", "")
+)
+parts = session.plan_stream(settings)
+part = next(parts, None)
+clip = session.reply("two", part, 1700, "first.mp4")
+heard = ""
+while clip is not None:
+    transcript, frame, time_ms = play(render(clip))
+    heard += transcript
+    part = next(parts, None)
+    if not session.played("two", heard, time_ms, visible_frame=frame, finished=part is None):
+        break
+    clip = session.clip(part, f"reply-{time_ms}.mp4") if part else None
+```
+
+Here `play` is your player callback. It returns the words actually heard in this clip, the last displayed frame path and the playback clock in milliseconds. The next clip starts at that frame. Only the final receipt sets `finished=True`. Starting a new turn discards any remaining parts.
 
 ## Use a Turbo service
 

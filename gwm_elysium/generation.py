@@ -23,8 +23,8 @@ def prepare(
     alignment="causal",
     event_pe="raw",
     duration_ms=6000,
-    width=896,
-    height=512,
+    width=None,
+    height=None,
 ) -> dict:
     """Plan the entire timeline before sending any prompt or media to a provider."""
     from .pe.adapter import bind_inputs, compile_text, rewrite_updates

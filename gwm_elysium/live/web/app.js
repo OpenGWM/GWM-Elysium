@@ -4,6 +4,7 @@ import {
 } from "./camera.js";
 import { createEditor, showPrompt } from "./editor.js";
 import { attachMsePlayer, bindPlayback, setPlaybackAudio } from "./playback.js";
+import { loadPresets } from "./presets.js";
 import { $, flashStage, setLoader, setToast } from "./ui.js";
 
 let active = null;
@@ -72,9 +73,7 @@ async function startStream(forceMode) {
     if (!current()) return;
     const [width, height] = $("resSelect").value.split("x").map(Number);
     setLoader(true, "正在规划音视频条件并启动首块推理…");
-    const opening = editor.prompt(
-      "Keep the original scene, person, clothing, and lighting unchanged with natural quiet room ambience."
-    );
+    const opening = editor.prompt();
     const creation = request("/api/session", {
       width, height, cues,
       defer_pe: $("deferPe").checked,
@@ -130,9 +129,7 @@ async function applyEdit(label, opening = null) {
   setToast(opening ? "正在后台规划开场条件…" : `正在热切换「${label}」（画面 + 32 kHz 立体声）...`);
   try {
     const data = opening ? { ...opening, refs: undefined, opening_pe: true } : {
-      ...editor.prompt(
-        "Keep the person, clothing, expression, and background faithful to the original live camera feed with natural quiet room ambience."
-      ),
+      ...editor.prompt(),
       clear_hist: true,
     };
     const { pe, revision, superseded } = await request(`/api/edit/${session.sid}`, data);
@@ -157,7 +154,7 @@ function stopStream(message) {
   session.stopUplink?.();
   session.stopPlayer?.();
   stopWebcam();
-  editor.invalidate();
+  editor.sourceChanged();
   $("clickDot").style.display = "none";
   setLoader(false);
   updateSourceModeUI();
@@ -233,18 +230,21 @@ async function boot() {
   };
 
   try {
-    const [health, cfg] = await Promise.all([request("/api/health"), request("/api/config")]);
+    const [health, cfg, presets] = await Promise.all([
+      request("/api/health"), request("/api/config"), loadPresets().catch(() => []),
+    ]);
     if (!health.ok || health.instance_id !== cfg.instance_id) throw new Error("服务尚未就绪，请刷新页面");
     config = cfg;
     bindCamera(currentId, cfg.pe_vlm_available);
     editor = createEditor({
+      presets,
       currentId,
       apply: applyEdit,
       submit: label => active ? applyEdit(label) : startStream(),
       useVlm: cfg.pe_vlm_available,
     });
     for (const id of ["sourceMode", "sampleSelect", "camSelect", "resSelect"]) {
-      $(id).addEventListener("change", editor.invalidate);
+      $(id).addEventListener("change", editor.sourceChanged);
     }
     const ckptShort = health.checkpoint_name || "";
     $("hdrStatus").textContent = health.ok ? (ckptShort ? `服务在线 · ${ckptShort}` : "服务在线") : "离线";

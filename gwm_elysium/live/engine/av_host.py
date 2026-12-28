@@ -14,7 +14,7 @@ import torch
 import torch.distributed as dist
 
 from ..api import create_app
-from ..options import HOST_GPUS, hardware_defaults, parse_args
+from ..options import HOST_GPUS, hardware_defaults, kv_limit, parse_args
 from .audio_stream import (
     CHUNK_PIXEL_FRAMES,
     StreamingAudioDecoder,
@@ -98,11 +98,7 @@ class AVOmniHost:
         self.transport = DiTTransport(self, cmd_group, io_group)
 
     def max_kv_window_for(self, width, height):
-        if not self.is_low_vram_ada:
-            return 16
-        if self.sp <= 2:
-            return 2 if width * height >= 1024 * 576 else 4
-        return 4 if width * height >= 1344 * 768 else 16
+        return kv_limit(width, height, self.sp, self.is_low_vram_ada)
 
     def check_session_vram_admission(self, width, height, kv_window, decode_mode):
         limit = self.max_kv_window_for(width, height)
@@ -225,7 +221,8 @@ class AVOmniHost:
             with torch.no_grad(), torch.cuda.device(self.ddev):
                 decoder = StreamingTAEH3Decoder(self.taeh3, use_cuda_graph=True)
                 decoder.warm((1, 24, CHUNK_LAT, lat_h, lat_w), self.ddev)
-        self._warmup_workers()
+        if self.local_dit is None:
+            self._warmup_workers()
 
     @torch.no_grad()
     def _warmup_workers(self) -> None:
@@ -296,7 +293,7 @@ def serve(host, shutdown_group=None):
         cleanup.callback(host.encoder.close)
         cleanup.callback(host.stop_active, timeout=None)
         host.transport.start_keepalive(shutdown_group)
-        if args.prewarm_graphs and host.use_graphs and not args.offload_vlm:
+        if args.prewarm_graphs and args.graph and not host.is_low_vram_ada and not args.offload_vlm:
             host.warmup()
 
         if args.mode == "quality":

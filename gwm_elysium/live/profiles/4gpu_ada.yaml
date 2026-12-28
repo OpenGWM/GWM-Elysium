@@ -1,8 +1,4 @@
 # GPU 0 encodes. GPU 1 conditions and decodes. GPUs 2 and 3 denoise.
 gpus: 4
-width: 832
-height: 480
-kv_window: 4
 fp8: true
-graph: false
 v2v_enc_tiled: true

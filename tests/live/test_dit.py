@@ -94,6 +94,29 @@ def test_four_steps_and_clean_commit_share_history_window(monkeypatch, dit):
     assert dit.session is None
 
 
+@pytest.mark.parametrize("defer_commit", [False, True], ids=["local", "worker"])
+def test_graph_warmup_only_shortens_the_disposable_session(dit, defer_commit):
+    session = SimpleNamespace(width=32, height=32, kv_window=2, audio_enabled=True, refresh_chunks=9)
+    text = torch.zeros(3, 8, dtype=DT)
+    tags = torch.zeros(3, dtype=torch.long)
+    source = torch.zeros(5, 96)
+    calls = []
+    dit.model.proj_out.register_forward_hook(lambda *args: calls.append(True))
+    for warmup, steps in [(True, 1), (False, 4)]:
+        dit.start_session(session_metadata(session, 16, tags, warmup=warmup), text)
+        for chunk, rows in enumerate((58, 56)):
+            calls.clear()
+            _, audio, _, commit = dit.process_chunk(
+                chunk, 42 + chunk, 12.0, 3.0, text, tags, source, defer_commit=defer_commit
+            )
+            assert audio.shape == (rows, 32)
+            if defer_commit:
+                assert len(calls) == steps
+                dit.sampler.commit_chunk(commit)
+            assert len(calls) == steps + 1
+        dit.end_session()
+
+
 def test_window_changes_replan_attention_without_reallocating_keys(dit):
     cache = dit.sampler.cache
 

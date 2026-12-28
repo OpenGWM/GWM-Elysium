@@ -60,23 +60,31 @@ def test_worker_frees_collectives_before_destroying_groups(monkeypatch, events):
 
 def test_local_quality_job_releases_inline_dit_after_last_frame(monkeypatch, events):
     monkeypatch.setenv("WORLD_SIZE", "1")
-    args = SimpleNamespace(mode="quality", prewarm_graphs=False)
-    host = Mock(args=args, taeh3=None, window_decode=None)
-    host.stop_active.side_effect = lambda timeout: events.append("stop")
+    args = SimpleNamespace(mode="quality", width=832, height=480, prewarm_graphs=True, graph=True, offload_vlm=False)
     worker = Mock(close=lambda: events.append("dit"))
+    host = av_host.AVOmniHost.__new__(av_host.AVOmniHost)
+    host.args, host.local_dit, host.vae_spatial_ratio = args, worker, 16
+    host.encoder = Mock(v2v_enc_graph=None)
+    host.transport = Mock()
+    host.is_low_vram_ada = False
+    host.taeh3 = host.window_decode = None
+    host._d2h_ring = Mock()
+    host.stop_active = Mock(side_effect=lambda timeout: events.append("stop"))
     monkeypatch.setattr(av_host, "AVOmniDiT", Mock(return_value=worker))
     monkeypatch.setattr(av_host, "AVOmniHost", Mock(return_value=host))
     monkeypatch.setattr("gwm_elysium.live.quality.run_quality_job", lambda *_: events.append("render"))
 
     av_host.main(args)
+    host._d2h_ring._ensure.assert_called_once_with(17, 480, 832)
+    host.transport.start.assert_not_called()
     assert events == ["render", "stop", "dit"]
 
 
 def test_host_frees_both_devices_after_failed_warmup(monkeypatch, events):
     monkeypatch.setenv("RANK", "0")
     monkeypatch.setattr(av_host.dist, "broadcast", lambda *a, **kw: events.append("notify"))
-    args = SimpleNamespace(prewarm_graphs=True, offload_vlm=False)
-    host = Mock(args=args, use_graphs=True)
+    args = SimpleNamespace(prewarm_graphs=True, graph=True, offload_vlm=False)
+    host = Mock(args=args, is_low_vram_ada=False)
     host.warmup.side_effect = RuntimeError("warmup failed")
     host.stop_active.side_effect = lambda timeout: events.append("stop")
     host.transport.shutdown_workers.side_effect = lambda: events.append("shutdown")
