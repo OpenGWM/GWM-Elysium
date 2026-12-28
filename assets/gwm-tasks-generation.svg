@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="20" viewBox="0 0 130 20" role="img" aria-label="seven generation,">
+  <defs>
+    <linearGradient id="ocean" gradientUnits="userSpaceOnUse" x1="0" x2="420" y1="0" y2="0">
+      <stop offset="0" stop-color="#145AC8"/>
+      <stop offset=".50" stop-color="#007696"/>
+      <stop offset="1" stop-color="#007850"/>
+    </linearGradient>
+    <style>
+      @media (prefers-color-scheme: dark) {
+        stop:first-child { stop-color:#77AEFF }
+        stop:nth-child(2) { stop-color:#40DBE9 }
+        stop:last-child { stop-color:#4DE2A6 }
+      }
+    </style>
+  </defs>
+  <text x="0" y="15.4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="16" font-weight="700" fill="url(#ocean)" textLength="129" lengthAdjust="spacingAndGlyphs">seven generation,</text>
+</svg>
