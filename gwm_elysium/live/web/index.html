@@ -37,8 +37,7 @@
     <select class="ctl-sel" id="resSelect" title="推理分辨率"></select>
     <select class="ctl-sel" id="decodeSelect" title="视频解码器">
       <option value="taeh3" id="optTaeh3" disabled>⚡ TAEH3</option>
-      <option value="exact">💎 Native 3D VAE Exact</option>
-      <option value="immediate">Native 0前瞻 (可能轻闪)</option>
+      <option value="exact" selected>💎 Native 3D VAE Exact</option>
     </select>
     <select class="ctl-sel" id="audioSelect" title="32 kHz 立体声音轨">
       <option value="1">🔊 音视频同步</option>
@@ -49,7 +48,7 @@
     <button class="btn danger" id="btnStop" disabled>⏹ 结束</button>
     <button class="btn" id="btnSnap" disabled title="截取当前生成画面">📸 拍一张</button>
     <button class="btn" id="btnDownload" disabled title="下载带立体声音轨的 MP4 录屏">💾 下载 MP4</button>
-    <button class="btn" id="btnReset" title="清除特效与参考图，还原原画">↺ 还原</button>
+    <button class="btn" id="btnReset" disabled title="清除编辑与参考图，显示原画并静音">↺ 还原</button>
   </div>
 </header>
 
@@ -118,6 +117,17 @@
 <!-- ── Bottom Interactive Preset Deck & Visual Card Rail ── -->
 <section class="dock" id="dock">
   <div class="deckbar">
+    <div class="mode-seg" id="editModeSeg" role="group" aria-label="预设切换方式">
+      <button type="button" data-stack="0" aria-pressed="true"
+              title="单选会替换已有预设，从当前画面重新生成音视频，录制不中断。">↻ 单选·重生成</button>
+      <button type="button" data-stack="1" aria-pressed="false"
+              title="叠加会保留上下文，点选多个预设组合效果，再次点击可移除。">＋ 叠加</button>
+    </div>
+
+    <label id="enhanceOption" hidden>
+      <input id="enhancePreset" type="checkbox">实时增强
+      <small id="enhanceStatus" role="status"></small>
+    </label>
     <div class="cat-tabs" id="catTabs">
       <button class="cat-tab on" data-cat="featured">✨ 精选</button>
       <button class="cat-tab" data-cat="person">👤 换人</button>
@@ -130,11 +140,6 @@
     </div>
 
     <input id="presetSearch" type="search" placeholder="搜索全部预设" aria-label="搜索全部预设" autocomplete="off">
-    <div class="mode-seg" id="editModeSeg" title="单选覆盖：点卡片直接替换；叠加编辑：可同时叠穿汉服+火焰特效+背景">
-      <button type="button" data-stack="0" class="on">↻ 单选</button>
-      <button type="button" data-stack="1">＋ 叠加</button>
-    </div>
-
     <form class="say-form" id="sayForm" autocomplete="off">
       <input id="sayInput" maxlength="220" placeholder="说一句：头上冒出火焰特效 / 穿上青花汉服 / 背景换成下雨的东京街头..." />
       <button type="submit" id="btnSayGo">生效</button>

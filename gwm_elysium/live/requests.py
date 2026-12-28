@@ -125,18 +125,22 @@ class Prompt(Frame):
 
 
 class Edit(Prompt):
+    base_revision: int | None = Field(None, ge=0)
+    passthrough: bool = False
+    restart: bool = False
     clear_refs: bool = False
     clear_hist: bool = False
     opening_pe: bool = False
 
 
 class SessionRequest(Prompt):
+    passthrough: bool = False
     steps: int = Field(SGF_STEPS, ge=SGF_STEPS, le=SGF_STEPS)
     width: int | None = Field(None, gt=0)
     height: int | None = Field(None, gt=0)
     video_shift: float | None = None
     audio_shift: float | None = None
-    decode_mode: Literal["exact", "immediate", "taeh3"] | None = None
+    decode_mode: Literal["exact", "taeh3"] | None = None
     source_mode: Literal["webcam", "sample"] = "webcam"
     sample_name: str = ""
     audio_enabled: bool | None = None

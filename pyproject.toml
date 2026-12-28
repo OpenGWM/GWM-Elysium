@@ -29,6 +29,8 @@ include = ["gwm_elysium*"]
 
 [tool.setuptools.package-data]
 gwm_elysium = [
+  "avatar/web/*.html", "avatar/web/*.css", "avatar/web/*.js", "avatar/web/*.json",
+  "avatar/web/worlds/*.jpg", "avatar/web/props/*.jpg",
   "pe/prompts/*.txt", "pe/prompts/*.md", "live/profiles/*.yaml",
   "live/web/*.html", "live/web/*.css", "live/web/*.js",
   "live/web/demo_assets/*.json", "live/web/demo_assets/*.jpg", "live/web/demo_assets/*.mp4",

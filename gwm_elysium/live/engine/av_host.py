@@ -6,6 +6,7 @@ import os
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing
 from datetime import timedelta
 from pathlib import Path
@@ -79,7 +80,7 @@ class AVOmniHost:
         self.session_count = 0
         self.sessions: collections.OrderedDict[str, LiveAVSession] = collections.OrderedDict()
         self.active_sid: str | None = None
-        self.worker_thread: threading.Thread | None = None
+        self.worker_pools: dict = {}
 
         self._load()
         if local_dit is None:
@@ -163,7 +164,7 @@ class AVOmniHost:
         tae_encoder = None
         self._taeh3_graph = bool(self.args.taeh3_graph and self.args.graph and not self.is_low_vram_ada)
         tae_path = self.args.taeh3_model or ""
-        if tae_path and self.args.mode == "live":
+        if tae_path and (self.args.mode == "live" or self.args.decode == "taeh3"):
             from .taehv import TAEHV
 
             self.taeh3 = TAEHV(tae_path).to(self.ddev, dtype=torch.float16).eval().requires_grad_(False)
@@ -198,6 +199,8 @@ class AVOmniHost:
         )
 
     def warmup(self):
+        if self.args.mode == "live" and self.pe.qwen is not None:
+            self.pe.qwen.prepare()
         lat_h = self.args.height // self.vae_spatial_ratio
         lat_w = self.args.width // self.vae_spatial_ratio
         if self.encoder.v2v_enc_graph is not None:
@@ -229,14 +232,16 @@ class AVOmniHost:
         """Warm both audio row counts and the optional tile decoder in a disposable session."""
         t0 = time.perf_counter()
         g_tags = torch.zeros(64, dtype=torch.long)
-        meta = session_metadata(self.args, self.vae_spatial_ratio, g_tags, warmup=True)
+        meta = session_metadata(
+            self.args, self.vae_spatial_ratio, g_tags, warmup=True, sliding=self.rope_mode == "sliding_local"
+        )
         g_emb = torch.zeros((64, 5120), dtype=DT, device=self.dev)
         t_tags = g_tags.to(self.dev)
         src_rows = torch.zeros((meta["chunk_rows"], 96), dtype=torch.float32, device=self.dev)
         self.transport.start(meta, g_emb, None)
         try:
             for c_i in (0, 1):
-                self.transport.step_v2v(
+                self.transport.step(
                     c_i,
                     42 + c_i,
                     self.args.video_shift,
@@ -258,14 +263,12 @@ class AVOmniHost:
             self.transport.end_session()
 
     def stop_active(self, timeout=30):
-        if self.active_sid in self.sessions:
-            self.sessions[self.active_sid].request_stop()
-        if self.worker_thread is not None:
-            self.worker_thread.join(timeout=timeout)
-            if self.worker_thread.is_alive():
-                raise RuntimeError(
-                    "The previous session is still stopping. Wait for it to finish before starting again."
-                )
+        if self.active_sid not in self.sessions:
+            return
+        session = self.sessions[self.active_sid]
+        session.request_stop()
+        if not session.done_ev.wait(timeout):
+            raise RuntimeError("The previous session is still stopping. Wait for it to finish before starting again.")
 
     def start_session(self, sess):
         with self._session_lock:
@@ -278,7 +281,8 @@ class AVOmniHost:
             sess.meta["instance_id"] = self.instance_id
             self.sessions[sess.sid] = sess
             self.active_sid = sess.sid
-            self.worker_thread = sess.start_worker(run_session, self, done=sess.done_ev)
+            sess.worker_pools = self.worker_pools
+            sess.start_worker(run_session, self, done=sess.done_ev)
 
 
 def serve(host, shutdown_group=None):
@@ -291,6 +295,13 @@ def serve(host, shutdown_group=None):
         if host.window_decode is not None:
             cleanup.callback(host.window_decode.clear)
         cleanup.callback(host.encoder.close)
+        if args.mode == "avatar":
+            from .decoding import decode, mux
+
+            # Each stage keeps its own thread across clips, including interrupted turns.
+            for stage in (run_session, decode, mux):
+                pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=stage.__name__)
+                host.worker_pools[stage] = cleanup.enter_context(pool)
         cleanup.callback(host.stop_active, timeout=None)
         host.transport.start_keepalive(shutdown_group)
         if args.prewarm_graphs and args.graph and not host.is_low_vram_ada and not args.offload_vlm:
@@ -305,7 +316,13 @@ def serve(host, shutdown_group=None):
         import uvicorn
 
         ping = args.ws_ping_interval if args.ws_ping_interval > 0 else None
-        uvicorn.run(create_app(host), host=args.host, port=args.port, ws_ping_interval=ping, ws_ping_timeout=ping)
+        if args.mode == "avatar":
+            from ...avatar.server import create_avatar_app
+
+            app = create_avatar_app(host)
+        else:
+            app = create_app(host)
+        uvicorn.run(app, host=args.host, port=args.port, ws_ping_interval=ping, ws_ping_timeout=ping)
 
 
 def plan_topology(world):

@@ -200,6 +200,8 @@ class AVFmp4Sink(FragmentBuffer):
                 with self.container:
                     self.tracks.flush()
             finally:
+                # PyAV writes back into this sink. Break the cycle so codec threads exit with the clip.
+                del self.tracks, self.container
                 with self.cond:
                     self.closed = True
                     self.cond.notify_all()

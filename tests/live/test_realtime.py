@@ -25,7 +25,7 @@ def test_live_entrypoint_and_lazy_vae_imports():
 def test_live_clock_matches_offline_sgf(final_scale):
     from gwm_elysium.core.ar.av_objectives import audio_times
     from gwm_elysium.core.ar.sgf import stochastic_schedule
-    from gwm_elysium.live.engine.dit_schedule import ScheduleTables
+    from gwm_elysium.live.engine.dit_schedule import FIRST_CHUNK_STEPS, ScheduleTables
 
     class Projection(torch.nn.Module):
         def forward(self, t):
@@ -36,12 +36,18 @@ def test_live_clock_matches_offline_sgf(final_scale):
     args = SimpleNamespace(video_shift=12.0, audio_shift=3.0)
     saved = {"text_timestep": 0.0, "sgf_final_step_size_scale": final_scale}
     tables = ScheduleTables(model, "cpu", saved, args)
-    video, audio = tables.schedule(12.0, 3.0, True)
-    reference = stochastic_schedule(12.0, "cpu", final_scale)[:-1]
-    torch.testing.assert_close(torch.tensor(video), reference, atol=0, rtol=0)
-    torch.testing.assert_close(torch.tensor(audio), audio_times(reference, 12.0, 3.0), atol=0, rtol=0)
-    for tv, ta in zip(video, audio, strict=True):
-        tables.pair_time(tv, ta)
+    assert FIRST_CHUNK_STEPS == 8
+    for steps in (FIRST_CHUNK_STEPS, 4):
+        video, audio = tables.schedule(12.0, 3.0, True, steps=steps)
+        reference = stochastic_schedule(12.0, "cpu", final_scale, steps=steps)[:-1]
+        assert len(video) == steps
+        torch.testing.assert_close(torch.tensor(video), reference, atol=0, rtol=0)
+        torch.testing.assert_close(torch.tensor(audio), audio_times(reference, 12.0, 3.0), atol=0, rtol=0)
+        assert tables.schedule(12.0, 3.0, False, steps=steps) == (video, video)
+        for tv, ta in zip(video, audio, strict=True):
+            tables.pair_time(tv, ta)
+            tables.pair_time(tv, tv)
+    assert tables.schedule(12.0, 3.0, True) == (video, audio)
     tables.pair_time(1.0, 1.0)
 
 
@@ -320,7 +326,6 @@ def test_two_node_live_launch(monkeypatch, tmp_path):
         "adapter",
         "--profile",
         "16gpu_h200",
-        "--low-latency",
         "--pe",
         "gemini",
         "--require-pe",
@@ -330,9 +335,9 @@ def test_two_node_live_launch(monkeypatch, tmp_path):
     cli.main(["live", *flags, "--node-rank", "1", "--master-addr", "node0"])
     assert {"--nnodes=2", "--nproc-per-node=8", "--node-rank=1", "--master-addr=node0"} <= set(commands[0])
     args = parse_args(flags)
-    assert args.gpus == 16 and args.pe == "gemini" and args.decode == "immediate"
+    assert args.gpus == 16 and args.pe == "gemini" and args.decode == "exact"
     weights = tmp_path / "taeh3.safetensors"
     weights.touch()
-    assert parse_args([*flags, "--taeh3-model", str(weights)]).decode == "taeh3"
+    assert parse_args([*flags, "--decode", "taeh3", "--taeh3-model", str(weights)]).decode == "taeh3"
     with pytest.raises(SystemExit):
         parse_args([*flags, "--pe", "off"])

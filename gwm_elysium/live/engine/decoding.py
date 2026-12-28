@@ -8,23 +8,25 @@ from contextlib import nullcontext
 import numpy as np
 import torch
 
+from gwm_elysium.core.media_io import target_total_audio_samples
+
 from .audio_stream import (
+    AUDIO_CHANNELS,
     CHUNK_PIXEL_FRAMES,
     StreamingAudioDecoder,
     audio_chunk_span,
+    target_chunk_audio_samples,
 )
 from .session import LiveAVSession, drain, put
 
 
 class WindowDecoder:
-    """Decode one codec group, optionally waiting for real lookahead latents."""
+    """Decode each chunk with lookahead from the next one, padding only at a cut or end."""
 
-    def __init__(self, vae, mode, window_decode=None):
+    def __init__(self, vae, window_decode=None):
         self.vae = vae
-        self.immediate = mode == "immediate"
         self.decode = window_decode or vae.decode
-        self.size = vae.tokens_chunk_size
-        self.span = self.size + vae.token_overlap
+        self.span = vae.tokens_chunk_size + vae.token_overlap
         self.reset()
 
     def reset(self):
@@ -44,11 +46,9 @@ class WindowDecoder:
         return own
 
     def push(self, chunk):
-        if self.immediate:
-            return self._decode(chunk)
         previous, self.pending = self.pending, chunk
         if previous is not None:
-            return self._decode(torch.cat([previous, chunk[:, :, : self.span - self.size]], dim=2))
+            return self._decode(torch.cat([previous, chunk[:, :, : self.vae.token_overlap]], dim=2))
 
     def flush(self):
         previous, self.pending = self.pending, None
@@ -58,8 +58,19 @@ class WindowDecoder:
 
 def mux(sess: LiveAVSession, mux_q: queue.Queue, sink):
     t_prev_done = None
+    frames_sent = 0
     for item in drain(mux_q, sess.cancel_ev):
         fr_u8, pcm_out, cmeta, vid_ms, aud_ms, is_flush = item
+        # The final 17-frame group may extend beyond the requested clip.
+        if sess.output_frames:
+            if frames_sent >= sess.output_frames:
+                continue
+            fr_u8 = fr_u8[: sess.output_frames - frames_sent]
+            end = frames_sent + len(fr_u8)
+            if pcm_out is not None:
+                pcm_out = pcm_out[:, : target_total_audio_samples(end) - target_total_audio_samples(frames_sent)]
+            frames_sent = end
+
         rms_db = -96.0
         if pcm_out is not None and pcm_out.size > 0:
             rms = float(np.sqrt(np.mean(pcm_out.astype(np.float64) ** 2)))
@@ -86,6 +97,7 @@ def mux(sess: LiveAVSession, mux_q: queue.Queue, sink):
         n_chunks_out = max(1, fr_u8.shape[0] // CHUNK_PIXEL_FRAMES)
         stat = {
             "chunk": cmeta.get("global_chunk", sess.chunks_done),
+            "steps": cmeta.get("steps", 0),
             "dit_ms": round(cmeta.get("dit_ms", 0.0), 1),
             "qwen_ms": round(cmeta.get("qwen_ms", 0.0), 1),
             "vae_enc_ms": round(cmeta.get("vae_enc_ms", 0.0), 1),
@@ -170,6 +182,17 @@ def decode(
 
             if cmeta.get("hard_cut_video") and not pre_decoded_video and isinstance(vid_dec, WindowDecoder):
                 finish_window(vid_dec)
+
+            if cmeta.get("passthrough"):
+                # Unedited source frames share the same output clock as generated chunks.
+                pcm = None
+                if sess.audio_enabled:
+                    samples = target_chunk_audio_samples(cmeta["global_chunk"])
+                    pcm = np.zeros((AUDIO_CHANNELS, samples), dtype=np.float32)
+                    if cmeta["hard_cut_video"]:
+                        aud_dec.reset()
+                put(mux_q, (payload_vid, pcm, cmeta, 0.0, 0.0, False), sess.cancel_ev)
+                continue
 
             # Serialize local GPU access only when DiT shares this device.
             gpu_guard = host.gpu_lock if host.local_dit is not None else nullcontext()

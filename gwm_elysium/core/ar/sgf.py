@@ -21,11 +21,11 @@ def predict_clean_sample(x_t: torch.Tensor, velocity: torch.Tensor, timestep: to
     return (x_t.float() + (1.0 - timestep) * velocity.float()).to(x_t.dtype)
 
 
-def stochastic_schedule(shift, device, final_step_size_scale=1.0):
-    """Four video denoising times and a final clean time of one."""
-    width = 1.0 / (SGF_STEPS - 1 + max(final_step_size_scale, 1e-4))
+def stochastic_schedule(shift, device, final_step_size_scale=1.0, *, steps=SGF_STEPS):
+    """Video denoising times followed by a final clean time of one."""
+    width = 1.0 / (steps - 1 + max(final_step_size_scale, 1e-4))
     knots = [1.0]
-    for _ in range(SGF_STEPS - 1):
+    for _ in range(steps - 1):
         knots.append(knots[-1] - width)
     sigmas = torch.tensor([*knots, 0.0], device=device, dtype=torch.float32)
     return 1.0 - shift_sigma(sigmas, shift)

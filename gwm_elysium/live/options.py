@@ -71,7 +71,7 @@ def parse_args(argv=None):
         allow_abbrev=False,
         description="Edit a live stream or render a complete file.",
     )
-    p.add_argument("--mode", choices=("live", "quality"), default="live")
+    p.add_argument("--mode", choices=("live", "quality", "avatar"), default="live")
     p.add_argument("--nodes", type=int, default=1)
     p.add_argument("--node-rank", type=int, help="Zero-based node index")
     p.add_argument("--master-addr", help="Hostname or IP of node zero")
@@ -100,16 +100,18 @@ def parse_args(argv=None):
     sampling.add_argument("--video-shift", type=float, default=12.0)
     sampling.add_argument("--audio-shift", type=float, default=3.0)
     sampling.add_argument("--kv-window", type=int, default=0, help="History in chunks (0 for automatic)")
-    sampling.add_argument("--refresh-chunks", type=int, default=9, help="Live horizon in chunks")
-    sampling.add_argument("--rope-mode", default="auto", choices=["auto", *ROPE_MODES])
+    sampling.add_argument("--refresh-chunks", type=int, help="History reset interval in chunks")
+    sampling.add_argument(
+        "--rope-mode",
+        choices=["auto", *ROPE_MODES],
+        help="Defaults to sliding_local in live mode and auto in quality mode",
+    )
     sampling.add_argument("--seed", type=int, default=42)
     sampling.add_argument("--audio", type=int, default=1, choices=(0, 1))
     sampling.add_argument("--crf", type=int, help="H.264 quality factor (quality 10, live 16)")
 
     codec = p.add_argument_group("video codec")
-    decoder = codec.add_mutually_exclusive_group()
-    decoder.add_argument("--decode", default="exact", choices=("exact", "immediate", "taeh3"))
-    decoder.add_argument("--low-latency", action="store_true", help="Decode without lookahead")
+    codec.add_argument("--decode", choices=("exact", "taeh3"), help="Default: taeh3 for avatar serve, exact otherwise")
     codec.add_argument("--taeh3-model", default="", help="Optional path to taeh3.safetensors")
     codec.add_argument("--taeh3-encode", action="store_true")
     codec.add_argument("--v2v-enc-tiled", action="store_true", help="Use tiled native VAE source encoding")
@@ -167,8 +169,16 @@ def resolve_mode(p, args):
     gpus_per_node(args.gpus, args.nodes)
     if (args.width == 0) != (args.height == 0) or any(n < 0 or n % 32 for n in (args.width, args.height)):
         p.error("Set width and height together in multiples of 32")
+    avatar = args.mode == "avatar"
+    if args.decode is None:
+        args.decode = "taeh3" if avatar else "exact"
     if not args.width:
-        args.width, args.height = EDIT_SIZE
+        args.width, args.height = (768, 1344) if avatar else EDIT_SIZE
+    if args.rope_mode is None:
+        args.rope_mode = "auto" if quality or avatar else "sliding_local"
+    if args.refresh_chunks is None:
+        # Fifteen 17-frame chunks span 10.625 s and five complete audio cycles.
+        args.refresh_chunks = 15 if not quality and args.rope_mode == "sliding_local" else 9
     if args.kv_window < 0 or args.refresh_chunks < 3:
         p.error("Use a nonnegative KV window and at least three refresh chunks")
     if args.fused is None:
@@ -181,6 +191,12 @@ def resolve_mode(p, args):
         args.crf = 10 if quality else 16
     if args.pe == "auto":
         args.pe = Settings.auto_mode(args.pe_api_base) if quality else "fast"
+    if avatar:
+        if args.taeh3_encode or not args.audio:
+            p.error("Conversational avatars require native image encoding and audio")
+        if args.decode == "taeh3" and not args.taeh3_model:
+            args.taeh3_model = os.environ.get("TAE", "weights/TAEH3/taeh3.safetensors")
+        args.pe = "off"
     if args.require_pe and args.pe in ("off", "fast"):
         p.error("--require-pe needs a model backend for references")
     if quality:
@@ -191,7 +207,5 @@ def resolve_mode(p, args):
         args.decode, args.taeh3_encode, args.taeh3_model = "exact", False, ""
     elif args.input or args.output or args.instruction or args.compiled_prompt or args.ref:
         p.error("File arguments require --mode quality")
-    elif args.low_latency:
-        args.decode = "taeh3" if args.taeh3_model else "immediate"
     if (args.taeh3_model or args.decode == "taeh3" or args.taeh3_encode) and not Path(args.taeh3_model).is_file():
-        p.error("TAEH3 needs an existing --taeh3-model file")
+        p.error("Download taeh3.safetensors separately as shown in the streaming demo and pass --taeh3-model PATH")

@@ -44,7 +44,7 @@ def test_render_and_replay_one_unpadded_file(tmp_path, monkeypatch):
         "64",
     ]
     instruction = "把外套换成蓝色。"
-    args = parse_args([*flags, "--instruction", instruction, "--low-latency"])
+    args = parse_args([*flags, "--instruction", instruction, "--decode", "taeh3"])
     hardware_defaults(args, 140)
     assert (args.fused, args.crf, args.decode, args.pe) == (0, 10, "exact", "api")
     host = SimpleNamespace(

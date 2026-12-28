@@ -14,7 +14,7 @@ from .event_windows import event_budget, event_windows
 from .media_io import VIDEO_FPS, pad_video_tail, read_video
 from .tasks import TASKS
 
-__all__ = ["inference_bucket", "load_sample"]
+__all__ = ["inference_bucket", "load_sample", "resize_frames"]
 
 
 def probe(path):
@@ -63,7 +63,7 @@ def _shrink(frame, short_side):
     return cv2.resize(frame, size, interpolation=cv2.INTER_LINEAR)
 
 
-def _resize(frames, height, width, short_side=None):
+def resize_frames(frames, height, width, short_side=None):
     """Resize in float32, center crop and round to RGB bytes once."""
     if short_side:
         frames = [_shrink(frame, short_side) for frame in frames]
@@ -85,7 +85,7 @@ def _decode(paths, windows, bucket, short_side):
     clips = []
     for index, start, count in windows:
         pixels, _ = read_video(paths[index], start, count)
-        clips.append(_resize(pixels, height, width, short_side))
+        clips.append(resize_frames(pixels, height, width, short_side))
     missing = frames - sum(map(len, clips))
     if missing > 0:
         clips[-1] = pad_video_tail(clips[-1], len(clips[-1]) + missing)
@@ -133,7 +133,7 @@ def load_sample(sample, bucket, processing=None):
             ratio = next(iter(metadata.values()))["ratio"]
             if abs((image.shape[1] / image.shape[0]) / ratio - 1) > 0.01:
                 raise ValueError("Aligned source image and paired videos must share aspect ratio")
-        images.append(_resize([image], height, width, short_side)[0])
+        images.append(resize_frames([image], height, width, short_side)[0])
 
     return {
         "task_id": task.task_id,

@@ -83,7 +83,7 @@ def test_local_quality_job_releases_inline_dit_after_last_frame(monkeypatch, eve
 def test_host_frees_both_devices_after_failed_warmup(monkeypatch, events):
     monkeypatch.setenv("RANK", "0")
     monkeypatch.setattr(av_host.dist, "broadcast", lambda *a, **kw: events.append("notify"))
-    args = SimpleNamespace(prewarm_graphs=True, graph=True, offload_vlm=False)
+    args = SimpleNamespace(mode="live", prewarm_graphs=True, graph=True, offload_vlm=False)
     host = Mock(args=args, is_low_vram_ada=False)
     host.warmup.side_effect = RuntimeError("warmup failed")
     host.stop_active.side_effect = lambda timeout: events.append("stop")

@@ -179,6 +179,9 @@ def live_command(argv):
 
 
 def avatar_command(argv):
+    if argv[:1] == ["serve"]:
+        return live_command(["--mode", "avatar", *argv[1:]])
+
     from .avatar.cli import main
 
     return main(argv)
@@ -196,7 +199,7 @@ COMMANDS = {
     "rewrite": ("Run the Standalone Conditioning Planner for one request.", rewrite),
     "timeline": ("Inspect a StreamEval case or export timed requests.", timeline),
     "live": ("Live video editing from a camera or file. Use --mode quality for MP4 output.", live_command),
-    "avatar": ("Conversational avatars with scripted speech, replies and listening turns.", avatar_command),
+    "avatar": ("Render a portrait or start the interactive web app with avatar serve.", avatar_command),
     "benchmark": ("Measure first-frame latency, editing and throughput on a running server.", benchmark_command),
     "check": ("Check the model directory, adapter, codecs and CUDA environment.", check),
 }

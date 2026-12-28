@@ -111,12 +111,16 @@ class LiveAVSession:
     refresh_chunks: int = 9
     save_mp4_path: str | None = None
     quality: bool = False
+    passthrough: bool = False
     crf: int = 16
     cues: dict[int, str] = field(default_factory=dict)
+    first_frame: np.ndarray | None = None
+    output_frames: int = 0
 
     def __post_init__(self):
         self.ready = threading.Event()
         self.done_ev = threading.Event()
+        self.worker_pools: dict = {}
         self.cancel_ev = threading.Event()
         self.error: str | None = None
         self.in_lock = threading.Lock()
@@ -140,6 +144,7 @@ class LiveAVSession:
         self.recorded_pcm: list[np.ndarray] = []
         self.record_max_chunks = 180  # Two minutes for download.
         self.chunks_done = 0
+        self.generation_start = 0
         self.history_start = 0
         self.epoch = 0
         self.chunk_stats: list[dict[str, Any]] = []
@@ -196,6 +201,7 @@ class LiveAVSession:
 
     def start_worker(self, target, *args, done=None):
         """Relay worker failures to the session owner and release blocked producers."""
+        finished = done if done is not None else threading.Event()
 
         def run():
             try:
@@ -206,9 +212,11 @@ class LiveAVSession:
                 self.request_stop()
                 self.ready.set()
             finally:
-                if done is not None:
-                    done.set()
+                finished.set()
 
-        thread = threading.Thread(target=run, name=target.__name__, daemon=True)
-        thread.start()
-        return thread
+        pool = self.worker_pools.get(target)
+        if pool is None:
+            threading.Thread(target=run, name=target.__name__, daemon=True).start()
+        else:
+            pool.submit(run)
+        return finished

@@ -8,6 +8,7 @@ import av
 import numpy as np
 import pytest
 import torch
+from PIL import Image
 
 from gwm_elysium.live.engine.audio_stream import target_chunk_audio_samples
 from gwm_elysium.live.engine.decoding import WindowDecoder, mux
@@ -59,7 +60,7 @@ def test_quality_feeds_the_entire_file_once_and_trims_only_the_last_chunk(sessio
             pcm = np.zeros((2, target_chunk_audio_samples(index)), np.float32)
             packets.put((batch, pcm, {"global_chunk": index}, 0, 0, False), timeout=5)
         packets.put(None, timeout=5)
-        writer.join(timeout=5)
+        assert writer.wait(timeout=5)
     assert session.error is None
     assert not session.recorded_rgb and not session.recorded_pcm
     assert session.meta["input_frames"] == session.meta["saved_mp4_frames"] == 241
@@ -96,32 +97,33 @@ def test_cut_retimes_prefetched_text_and_preserves_the_global_clock(session, mon
     host.encoder.video_features.side_effect = lambda frames, t: (t, None, 1)
     history = []
 
-    def step(chunk, seed, video_shift, audio_shift, timestamp, tags, source, *, audio_enabled):
+    def step(chunk, seed, video_shift, audio_shift, timestamp, tags, source, *, audio_enabled, steps):
+        assert steps == (8 if not history else 4)
         history.append((chunk, seed, timestamp, source))
         if len(history) == 1:
             session.pending_refresh = True
         return torch.empty(5, 96), None
 
-    host.transport.step_v2v = step
+    host.transport.step = step
     monkeypatch.setattr(torch.cuda, "current_stream", Mock())
     prepared, decoded = queue.Queue(), queue.Queue()
     for index in range(5):
         t = index % 3 if rope_mode == "native_absolute" else index
-        prepared.put((None, t, (t, None, index, 0, 0), 0))
+        prepared.put((None, index, t, (t, None, index, 0, 0), 0))
     prepared.put(None)
     render(host, session, {"lat_h": 2, "lat_w": 2, "target_t0": 100}, prepared, decoded, None)
     native = rope_mode == "native_absolute"
-    local_clock = [0, 0, 1, 2, 0 if native else 3]
+    local_clock = [0, 0, 1, 2, 0]
     for index, expected in enumerate(local_clock):
         assert history[index] == (expected, session.seed + index * 1009, expected if native else index, index)
         meta = decoded.get_nowait()[-1]
         assert meta["hard_cut_video"] == meta["hard_cut_audio"] == (index == 1)
-        assert meta["reset_tae"] == (index == 1 or (index == 4 and native))
+        assert meta["reset_tae"] == (index in (1, 4))
 
 
 def test_window_cut_isolates_lookahead_and_overlap():
     vae = SimpleNamespace(tokens_chunk_size=5, token_overlap=2, frame_overlap=1, decode=lambda x: x)
-    decoder = WindowDecoder(vae, "exact")
+    decoder = WindowDecoder(vae)
     first = torch.ones(1, 1, 5, 1, 1)
     assert decoder.push(first) is None
     assert torch.all(decoder.flush() == 1)
@@ -154,7 +156,7 @@ def test_sample_prefetch_hides_future_frames_from_planner(session, tmp_path, mon
     prepared = queue.Queue()
     for index in range(2):
         batch, stamp = next(chunks)
-        prepared.put((batch, index, (None, None, None, 0, 0), stamp))
+        prepared.put((batch, index, index, (None, None, None, 0, 0), stamp))
     prepared.put(None)
     chunks.close()
 
@@ -166,8 +168,35 @@ def test_sample_prefetch_hides_future_frames_from_planner(session, tmp_path, mon
         visible.append(None if frame is None else np.asarray(frame).mean())
         return torch.empty(5, 96), None
 
-    host = SimpleNamespace(dev="cpu", rope_mode="native_absolute", transport=SimpleNamespace(step_v2v=step))
+    host = SimpleNamespace(dev="cpu", rope_mode="native_absolute", transport=SimpleNamespace(step=step))
     monkeypatch.setattr(torch.cuda, "current_stream", Mock())
     render(host, session, {"lat_h": 2, "lat_w": 2, "target_t0": 100}, prepared, queue.Queue(), None)
     assert visible == [None, pytest.approx(30, abs=3)]
     assert np.asarray(current.current_frame(session)).mean() == pytest.approx(100, abs=3)
+
+
+def test_portrait_uses_one_static_prefix_and_never_waits_for_camera(session, monkeypatch):
+    session.source_mode = "avatar"
+    session.prompt = "A woman waves."
+    session.first_frame = np.zeros((64, 96, 3), dtype=np.uint8)
+    session.refs = [{"pil": Image.new("RGB", (32, 32), "red")}]
+    session.max_chunks = 6
+    host = SimpleNamespace(
+        encoder=Mock(), transport=Mock(), dev="cpu", rope_mode="native_absolute", vae_spatial_ratio=16
+    )
+    host.encoder.portrait.side_effect = lambda *args: LiveEncoder.portrait(host.encoder, *args)
+    host.encoder.encode_reference.return_value = torch.zeros(1, 96), torch.zeros(1, 2)
+    host.encoder.prompt.return_value = torch.zeros(3, 8), torch.ones(3, dtype=torch.long)
+    host.transport.step.return_value = torch.zeros(20, 96), None
+    monkeypatch.setattr(torch.cuda, "current_stream", Mock())
+    meta = begin(host, session)
+    references = host.encoder.prompt.call_args.kwargs["refs"]
+    assert [ref.image.size for ref in references] == [(64, 64), (512, 512)]
+    assert meta["target_t0"] == 5
+    assert meta["g_pos"][:, 0].tolist() == [0, 1, 2, 3, 4]
+
+    render(host, session, meta, None, queue.Queue(), None)
+    host.encoder.video.assert_not_called()
+    calls = host.transport.step.call_args_list
+    assert [call.args[0] for call in calls] == list(range(6))
+    assert all(call.args[4:] == (None, None, None) and call.kwargs["steps"] == 4 for call in calls)

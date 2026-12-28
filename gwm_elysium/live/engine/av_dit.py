@@ -10,6 +10,8 @@ from types import SimpleNamespace
 import torch
 import torch.distributed as dist
 
+from gwm_elysium.core.checkpoint import SGF_STEPS
+
 from .dit_backends import Runtime
 from .dit_denoise import ChunkSampler
 from .dit_fp8 import make_fp8_mm, quantize_blocks
@@ -242,9 +244,11 @@ class AVOmniDiT:
         if self.r == 0:
             log(self.rank, f"Updated prompt in {(time.perf_counter() - t0) * 1000:.1f} ms")
 
-    def process_chunk(self, chunk, seed, video_shift, audio_shift, text, tags, source, *, defer_commit=False):
+    def process_chunk(
+        self, chunk, seed, video_shift, audio_shift, text, tags, source, *, steps=SGF_STEPS, defer_commit=False
+    ):
         """Condition and sample one chunk, optionally overlapping the commit with host decoding."""
-        kv = self.history.prefill(self.session, chunk, text, tags, source)
+        kv = self.history.prefill(self.session, chunk, text, tags, source) if source is not None else None
         return self.sampler.target_chunk(
-            self.session, chunk, seed, video_shift, audio_shift, v2v_kv=kv, defer_commit=defer_commit
+            self.session, chunk, seed, video_shift, audio_shift, v2v_kv=kv, steps=steps, defer_commit=defer_commit
         )

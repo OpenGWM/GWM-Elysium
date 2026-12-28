@@ -1,4 +1,4 @@
-"""Check VAE placement before launch and inside torchrun workers."""
+"""Check mode and hardware defaults before launch and inside torchrun workers."""
 
 import pytest
 
@@ -8,17 +8,27 @@ BASE = ["--model-dir", "base", "--checkpoint", "adapter"]
 FILE = ["--mode", "quality", "--input", "in.mp4", "--output", "out.mp4", "--instruction", "Change the lighting."]
 
 
-@pytest.mark.parametrize("mode, fused, crf", [([], 1, 16), (FILE, 0, 10)])
+@pytest.mark.parametrize("mode, fused, crf, rope", [([], 1, 16, "sliding_local"), (FILE, 0, 10, "auto")])
 @pytest.mark.parametrize(
     "profile, vram, window", [("1gpu_h200", 140, 6), ("4gpu_ada", 48, 2), ("8gpu_h200", 140, 8), ("16gpu_h200", 140, 8)]
 )
-def test_edit_profiles_default_to_768p(monkeypatch, mode, fused, crf, profile, vram, window):
+def test_edit_profile_defaults(monkeypatch, mode, fused, crf, rope, profile, vram, window):
     monkeypatch.delenv("WORLD_SIZE", raising=False)
     args = parse_args([*BASE, "--profile", profile, *mode])
     hardware_defaults(args, vram)
     assert (args.width, args.height) == (1344, 768)
     assert (args.decode, args.fused, args.crf) == ("exact", fused, crf)
-    assert (args.kv_window, args.refresh_chunks, args.audio) == (window, 9, 1)
+    assert (args.kv_window, args.refresh_chunks, args.audio) == (window, 15 if rope == "sliding_local" else 9, 1)
+    assert args.rope_mode == rope
+
+
+def test_rope_override_precedence(tmp_path):
+    profile = tmp_path / "profile.yaml"
+    profile.write_text("rope_mode: native_absolute\n")
+    flags = [*BASE, "--profile", str(profile)]
+    assert parse_args(flags).rope_mode == "native_absolute"
+    assert parse_args([*flags, "--rope-mode", "auto"]).rope_mode == "auto"
+    assert parse_args([*BASE, *FILE, "--rope-mode", "sliding_local"]).rope_mode == "sliding_local"
 
 
 @pytest.mark.parametrize("profile", ["1gpu_h200", "8gpu_h200"])

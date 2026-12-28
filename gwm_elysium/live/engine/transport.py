@@ -7,6 +7,8 @@ from contextlib import contextmanager
 import torch
 import torch.distributed as dist
 
+from gwm_elysium.core.checkpoint import SGF_STEPS
+
 from .audio_stream import audio_chunk_span
 from .dit_worker import (
     CMD_END_SESSION,
@@ -15,7 +17,7 @@ from .dit_worker import (
     CMD_RESET_HIST,
     CMD_SHUTDOWN,
     CMD_START,
-    CMD_STEP_V2V,
+    CMD_STEP,
     CMD_UPDATE_GLOBAL,
     CMD_VAE_DECODE_TILES,
     DT,
@@ -101,6 +103,7 @@ class DiTTransport:
 
     @torch.no_grad()
     def start(self, meta: dict, g_emb: torch.Tensor, img_rows: torch.Tensor | None) -> None:
+        self.chunk_rows = meta["chunk_rows"]
         if self.local_dit is not None:
             with self.gpu_lock:
                 self.local_dit.start_session(meta, g_emb, img_rows)
@@ -176,40 +179,43 @@ class DiTTransport:
             self._bcast_cmd(CMD_RESET_HIST)
 
     @torch.no_grad()
-    def step_v2v(
+    def step(
         self,
         chunk_idx: int,
         seed: int,
         video_shift: float,
         audio_shift: float,
-        t_emb: torch.Tensor,
-        t_tags: torch.Tensor,
-        src_rows: torch.Tensor,
+        t_emb: torch.Tensor | None = None,
+        t_tags: torch.Tensor | None = None,
+        src_rows: torch.Tensor | None = None,
         *,
         audio_enabled: bool,
+        steps: int = SGF_STEPS,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
         if self.local_dit is not None:
             with self.gpu_lock:
                 cur_v, cur_a, _, _ = self.local_dit.process_chunk(
-                    chunk_idx, seed, video_shift, audio_shift, t_emb, t_tags, src_rows
+                    chunk_idx, seed, video_shift, audio_shift, t_emb, t_tags, src_rows, steps=steps
                 )
                 torch.cuda.current_stream(self.dev).synchronize()
             return cur_v.contiguous(), cur_a.contiguous() if audio_enabled else None
 
         with self.command(
-            CMD_STEP_V2V,
+            CMD_STEP,
             chunk_idx,
             seed,
             self.video_shifts.index(video_shift),
             self.audio_shifts.index(audio_shift),
-            len(t_emb),
-            len(src_rows),
+            len(t_emb) if t_emb is not None else 0,
+            len(src_rows) if src_rows is not None else 0,
+            steps,
         ):
-            dist.broadcast(t_emb.to(self.dev, dtype=DT).contiguous(), src=0, group=self.io_group)
-            dist.broadcast(t_tags.to(self.dev, dtype=torch.long).contiguous(), src=0, group=self.io_group)
-            dist.broadcast(src_rows.to(self.dev, dtype=torch.float32).contiguous(), src=0, group=self.io_group)
+            if src_rows is not None and t_emb is not None and t_tags is not None:
+                dist.broadcast(t_emb.to(self.dev, dtype=DT).contiguous(), src=0, group=self.io_group)
+                dist.broadcast(t_tags.to(self.dev, dtype=torch.long).contiguous(), src=0, group=self.io_group)
+                dist.broadcast(src_rows.to(self.dev, dtype=torch.float32).contiguous(), src=0, group=self.io_group)
 
-            nV = len(src_rows)
+            nV = self.chunk_rows
             start, stop = audio_chunk_span(chunk_idx)
             nA = 2 * (stop - start) if audio_enabled else 0
             v_counts, a_counts = sp_slice_counts(nV + nA, nV, self.sp)

@@ -70,16 +70,26 @@
 .mode-seg {
   display: inline-flex;
   background: var(--panel2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 9px;
   padding: 2px;
 }
 .mode-seg button {
   border: none; background: transparent; color: var(--muted);
-  font-size: 11px; font-weight: 600;
-  padding: 4px 8px; border-radius: 7px; cursor: pointer;
+  font-size: 12px; font-weight: 600;
+  padding: 6px 10px; border-radius: 7px; cursor: pointer;
 }
-.mode-seg button.on { background: rgba(45, 212, 191, 0.2); color: #99f6e4; }
+.mode-seg button[aria-pressed="true"] { background: var(--teal); color: var(--bg); }
+
+#enhanceOption:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+#enhancePreset { accent-color: var(--teal); }
+#enhanceStatus { color: var(--muted); }
 
 .say-form {
   flex: 1;

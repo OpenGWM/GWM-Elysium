@@ -21,7 +21,7 @@ DT_CHUNK = CHUNK_PIXEL_FRAMES / VIDEO_FPS * AUDIO_LATENTS_PER_SECOND
 
 # Multi-GPU Gloo command opcodes (single-threaded ordered producer from Host)
 CMD_START = 1
-CMD_STEP_V2V = 2
+CMD_STEP = 2
 CMD_UPDATE_GLOBAL = 3
 CMD_RESET_HIST = 4
 CMD_END_SESSION = 5
@@ -155,11 +155,11 @@ def dit_worker_loop(dit: AVOmniDiT, host_rank: int, cmd_group, io_group=None):
             dit.update_global(text, tags, img_rows=images, img_pos=positions, clear_hist=bool(clear))
             dist.barrier(group=cmd_group)
             continue
-        if op == CMD_STEP_V2V:
-            chunk, seed, video_index, audio_index, n_text, n_source = cmd[1:7].tolist()
-            text = receive((n_text, 5120), DT)
-            tags = receive((n_text,), torch.long)
-            source = receive((n_source, 96), torch.float32)
+        if op == CMD_STEP:
+            chunk, seed, video_index, audio_index, n_text, n_source, steps = cmd[1:8].tolist()
+            text = receive((n_text, 5120), DT) if n_source else None
+            tags = receive((n_text,), torch.long) if n_source else None
+            source = receive((n_source, 96), torch.float32) if n_source else None
             video, audio, layout, commit = dit.process_chunk(
                 chunk,
                 seed,
@@ -168,6 +168,7 @@ def dit_worker_loop(dit: AVOmniDiT, host_rank: int, cmd_group, io_group=None):
                 text,
                 tags,
                 source,
+                steps=steps,
                 defer_commit=True,
             )
             video_counts, audio_counts = sp_slice_counts(layout.R, layout.nV, dit.sp)
@@ -179,4 +180,5 @@ def dit_worker_loop(dit: AVOmniDiT, host_rank: int, cmd_group, io_group=None):
             if layout.nA:
                 gather(audio, audio_counts)
             # Overlap the clean KV commit with decoding on the host.
-            dit.sampler.commit_chunk(commit)
+            if commit is not None:
+                dit.sampler.commit_chunk(commit)

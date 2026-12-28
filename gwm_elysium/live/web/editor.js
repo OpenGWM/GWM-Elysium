@@ -11,14 +11,18 @@ const ROLES = {
 };
 
 export function showPrompt(pe) {
-  if (!pe) return;
+  if (!pe) {
+    $("mPe").textContent = "原画";
+    $("peVisual").textContent = $("peSound").textContent = "";
+    return;
+  }
   if (pe.deferred) $("mPe").textContent = "本地草案 · 待规划";
   else if (pe.effective_backend) $("mPe").textContent = pe.fallback_reason ? "规划失败 · 本地草案" : pe.effective_backend;
   $("peVisual").textContent = pe.compiled_prompt || pe.detailed_description || pe.summary || "";
   $("peSound").textContent = pe.overall_soundscape || "N/A";
 }
 
-export function createEditor({ presets, currentId, apply, submit, useVlm }) {
+export function createEditor({ presets, currentId, apply, submit, useVlm, cancelEnhancement = () => {} }) {
   const markSelected = bindPresetRail(presets, selectPreset);
   let stackMode = false;
   let selected = [];
@@ -27,6 +31,7 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
   let revision = 0;
 
   function invalidate() {
+    cancelEnhancement();
     revision++;
     compiledPrompt = "";
   }
@@ -36,23 +41,28 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     if (compiledPrompt !== selected[0]?.compiled_prompt) invalidate();
   }
 
-  function inputs() {
+  function presetPrompt() {
+    if (stackMode || selected.length !== 1 || !references.length) return;
+    if (compiledPrompt === selected[0].compiled_prompt) return compiledPrompt;
+  }
+
+  function prompt() {
     const needFrame = useVlm && references.length && !compiledPrompt && $("sourceMode").value === "webcam";
+    const instruction = $("instructionBox").value.trim() || $("sayInput").value.trim();
+    const sound = $("soundHint").value.trim();
+    const music = $("musicHint").value.trim() || "N/A";
+    if (!instruction && !compiledPrompt && !references.length && !sound && music === "N/A") {
+      return { passthrough: true, clear_refs: true, refs: [], instruction: "", compiled_prompt: "" };
+    }
     return {
-      instruction: $("instructionBox").value.trim(),
-      music_hint: $("musicHint").value.trim() || "N/A",
-      sound_hint: $("soundHint").value.trim(),
+      instruction: instruction || "Preserve the original scene, person and lighting with natural ambient sound.",
+      compiled_prompt: compiledPrompt,
+      music_hint: music,
+      sound_hint: sound,
       frame_b64: needFrame ? captureCurrentFrameDataUrl() : null,
       refs: references,
       clear_refs: !references.length,
     };
-  }
-
-  function prompt() {
-    const data = inputs();
-    data.instruction ||= $("sayInput").value.trim()
-      || "Preserve the original scene, person and lighting with natural ambient sound.";
-    return { ...data, compiled_prompt: compiledPrompt };
   }
 
   function renderReferences() {
@@ -86,7 +96,7 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
       const t = $("instructionBox").value.trim();
       el.textContent = `自定义编辑：${t.length > 34 ? t.slice(0, 34) + "…" : t}`;
     } else {
-      el.textContent = "原画模式（点击下方预设开始编辑）";
+      el.textContent = "原画模式 · 静音";
     }
   }
 
@@ -95,6 +105,7 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     if (stackMode) {
       next = selected.includes(preset) ? selected.filter(p => p !== preset) : [...selected, preset];
     }
+    if (!next.length) return reset();
     const refs = next.flatMap(p => p.refs);
     if (refs.length > 4) return setToast("最多同时使用 4 张参考图，请先取消其他卡片。");
 
@@ -102,7 +113,7 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     selected = next;
     references = refs;
     if (selected.length === 1) compiledPrompt = selected[0].compiled_prompt || "";
-    const english = !compiledPrompt || !useVlm;
+    const english = !references.length || !useVlm || !compiledPrompt;
     $("instructionBox").value = selected.map(p => english ? p.instruction_en : p.instruction).join(" ");
     $("soundHint").value = selected.map(p => p.sound_hint).filter(Boolean).join(" ");
     const music = selected.map(p => p.music_hint).filter(value => value && value !== "N/A");
@@ -113,31 +124,38 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     renderReferences();
     markSelected(selected);
     updateActiveBadge();
-    if (currentId()) apply(preset.title);
+    if (currentId()) apply($("sayInput").value, stackMode ? { clear_hist: false } : { restart: true });
     else setToast(preset.action_cue || `已选择「${preset.title}」，点击「▶ 开始」体验实时效果`);
   }
 
-  $("btnReset").onclick = () => {
+  function reset() {
     invalidate();
     selected = [];
     references = [];
     $("instructionBox").value = $("sayInput").value = $("soundHint").value = "";
     $("musicHint").value = "N/A";
+    showPrompt(null);
     renderReferences();
     markSelected(selected);
     updateActiveBadge();
     if (currentId()) apply("还原原画");
-    else setToast("已清空特效与参考图，当前为原画模式");
-  };
+    else setToast("已清空编辑与参考图，原画模式下静音");
+  }
+
+  $("btnReset").onclick = reset;
 
   $("editModeSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-stack]");
     if (!b) return;
     stackMode = b.dataset.stack === "1";
-    $("editModeSeg").querySelectorAll("button").forEach(el => el.classList.toggle("on", el === b));
-    setToast(stackMode ? "已切至「＋ 叠加编辑」：可同时叠加换装 + 火焰特效 + 换背景" : "已切至「↻ 单选覆盖」：点击卡片一键替换当前效果");
+    if (stackMode) cancelEnhancement();
+    for (const button of $("editModeSeg").querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", button === b);
+    }
+    setToast(b.title);
   });
 
+  $("sayInput").addEventListener("input", cancelEnhancement);
   $("sayForm").addEventListener("submit", event => {
     event.preventDefault();
     const text = $("sayInput").value.trim();
@@ -224,10 +242,12 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
       $("peVisual").textContent = compiledPrompt;
       return;
     }
+    const body = prompt();
+    if (body.passthrough) return showPrompt(null);
     setToast("正在规划音视频条件…");
     $("btnPePreview").disabled = true;
     try {
-      const data = await request("/api/pe/compile", { ...inputs(), sid });
+      const data = await request("/api/pe/compile", { ...body, sid });
       if (snapshot !== revision || currentId() !== sid) return;
       compiledPrompt = data.fallback_reason ? "" : data.compiled_prompt;
       showPrompt(data);
@@ -245,5 +265,5 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     updateActiveBadge();
     setToast("未加载预设，可直接输入编辑指令");
   }
-  return { prompt, updateActiveBadge, sourceChanged };
+  return { prompt, presetPrompt, updateActiveBadge, sourceChanged };
 }

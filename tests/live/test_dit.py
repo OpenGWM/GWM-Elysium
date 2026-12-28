@@ -1,10 +1,15 @@
 """Run real four-step AV denoising and a hot edit on a tiny CPU transformer."""
 
+from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
 import torch
 
+from gwm_elysium.core.ar.layout import ReferenceBlock, build_omni_ar_layout
+from gwm_elysium.core.ar.native import PreparedOmniInputs
+from gwm_elysium.core.ar.sgf import sgf_rollout
+from gwm_elysium.core.preparation import request_generator
 from gwm_elysium.live.engine.av_dit import AVOmniDiT
 from gwm_elysium.live.engine.dit_backends import Runtime
 from gwm_elysium.live.engine.dit_denoise import ChunkSampler
@@ -14,8 +19,12 @@ from gwm_elysium.live.engine.dit_schedule import ScheduleTables
 from gwm_elysium.live.engine.dit_worker import DT, RecoverableEditError
 from gwm_elysium.live.engine.positions import session_metadata
 from gwm_elysium.models.minimax_h3_ar_transformer3d import MiniMaxH3OmniARTransformer3DModel
+from gwm_elysium.pipeline.latents import patchify_video_latents
+from gwm_elysium.pipeline.minimax_h3_packing import build_ref2va_packed_sequence, frame_position_grid
+from gwm_elysium.pipeline.references import MiniMaxH3ImageReference
 
 
+@pytest.fixture
 def tiny_model():
     return (
         MiniMaxH3OmniARTransformer3DModel(
@@ -38,7 +47,7 @@ def tiny_model():
 
 
 @pytest.fixture
-def dit(monkeypatch):
+def dit(monkeypatch, tiny_model):
     # Keep history in CPU RAM. Only the CUDA transfer streams are removed.
     monkeypatch.setattr(torch.cuda, "Stream", lambda *a, **kw: None)
     monkeypatch.setattr(torch.cuda, "synchronize", lambda device: None)
@@ -46,7 +55,7 @@ def dit(monkeypatch):
     monkeypatch.setattr(VideoHistory, "start", lambda self, window: None)
     args = SimpleNamespace(video_shift=12.0, audio_shift=3.0, graph=False, attn_split=False)
     runtime = Runtime("sdpa_eager", 90.0, False, False, False)
-    model = tiny_model()
+    model = deepcopy(tiny_model)
     saved = {"text_timestep": 0.0, "sgf_final_step_size_scale": 0.5}
     dit = AVOmniDiT.__new__(AVOmniDiT)
     dit.session = None
@@ -137,3 +146,50 @@ def test_window_changes_replan_attention_without_reallocating_keys(dit):
     assert short.kbuf is long.kbuf
     assert short.split < long.split
     assert prepare(2) is short
+
+
+@pytest.mark.parametrize("height,width", [(32, 64), (64, 32)])
+def test_portrait_chunks_follow_the_offline_ti2va_clock_and_noise(dit, tiny_model, height, width):
+    """Six 17-frame chunks cover a four-second clip; the source history must stay empty."""
+    rng = request_generator(42)
+    h, w = height // 16, width // 16
+    shape, patch = (1, 24, 30, h, w), (1, 2, 2)
+    anchor = torch.randn((1, 24, 1, h, w), generator=rng)
+    text, tags = torch.randn(3, 8, dtype=DT), torch.tensor([1, 0, 1])
+    base = build_ref2va_packed_sequence(tags, [MiniMaxH3ImageReference(anchor)], [anchor], *shape[2:], 170, patch)
+    layout = build_omni_ar_layout(
+        base,
+        30,
+        5,
+        8,
+        "ti2va",
+        target_latent_shape=shape[2:],
+        reference_blocks=(ReferenceBlock("source_image", (1, h, w), patch),),
+    )
+    rows = patchify_video_latents(anchor, patch)
+    prepared = PreparedOmniInputs(text[None], rows, layout, shape, patch, 32)
+    after_anchor = rng.get_state()
+    video, audio = sgf_rollout(
+        tiny_model,
+        prepared,
+        torch.randn(shape, generator=rng),
+        rng,
+        initial_audio=torch.randn((layout.num_audio_rows, 32), generator=rng),
+        video_shift=12,
+        audio_shift=3,
+        final_step_size_scale=0.5,
+        cache_conditions=True,
+    )
+
+    session = SimpleNamespace(
+        first_frame=anchor, width=width, height=height, audio_enabled=True, kv_window=8, refresh_chunks=15
+    )
+    grid, _ = frame_position_grid(h, w, 2, 2)
+    meta = session_metadata(session, 16, tags, [grid])
+    meta.update(noise_state=after_anchor, max_chunks=layout.num_chunks)
+    dit.start_session(meta, text, rows)
+    chunks = [dit.process_chunk(i, 42, 12, 3, None, None, None) for i in range(layout.num_chunks)]
+    assert not dit.session.v2v_hist
+    assert torch.equal(rng.get_state(), dit.session.generator.get_state())
+    torch.testing.assert_close(torch.cat([c[0] for c in chunks]), patchify_video_latents(video, patch))
+    torch.testing.assert_close(torch.cat([c[1] for c in chunks]), audio)

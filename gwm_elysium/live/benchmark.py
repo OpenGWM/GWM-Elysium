@@ -157,7 +157,7 @@ def main(argv=None):
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--sample", required=True, help="MP4 filename in the live server's assets directory")
     parser.add_argument("--chunks", type=int, default=16)
-    parser.add_argument("--decode", choices=["exact", "immediate", "taeh3"])
+    parser.add_argument("--decode", choices=["exact", "taeh3"])
     parser.add_argument("--prompt", default="Keep the scene and natural motion unchanged.")
     parser.add_argument("--edit", help="Optional instruction to send during playback")
     parser.add_argument("--edit-after", type=int, default=4, help="Output chunks before sending the edit")

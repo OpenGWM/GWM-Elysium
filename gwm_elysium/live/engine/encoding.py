@@ -212,28 +212,46 @@ class LiveEncoder:
         return out_emb, out_tags
 
     @torch.no_grad()
-    def encode_reference(self, image: Image.Image, seed: int):
+    def encode_reference(self, image: Image.Image, generator: torch.Generator, *, native_precision: bool):
         from gwm_elysium.core.encoders import encode_pixels
-        from gwm_elysium.pipeline.constants import MINIMAX_H3_KEYFRAME_NOISE_AUG
-        from gwm_elysium.pipeline.latents import patchify_video_latents
+        from gwm_elysium.pipeline.latents import ref2va_condition_rows
         from gwm_elysium.pipeline.minimax_h3_packing import frame_position_grid
 
         pixels = np.asarray(image, dtype=np.uint8)[None]
         with self.gpu_lock or nullcontext(), self.vae_enc_lock, torch.cuda.device(self.dev):
             if self.gpu_lock is None:
-                z = encode_pixels(self.vae_ref, pixels, self.dev, native_precision=True)
+                z = encode_pixels(self.vae_ref, pixels, self.dev, native_precision=native_precision)
             else:
                 try:
-                    z = encode_pixels(self.vae_ref.to(self.dev), pixels, self.dev, native_precision=True)
+                    z = encode_pixels(self.vae_ref.to(self.dev), pixels, self.dev, native_precision=native_precision)
                 finally:
                     self.vae_ref.cpu()
                     torch.cuda.empty_cache()
-            gen = torch.Generator(device=self.dev).manual_seed(seed)
-            noise = torch.randn(z.shape, generator=gen, device=self.dev, dtype=torch.float32)
-            z = self.sched.scale_noise(z, MINIMAX_H3_KEYFRAME_NOISE_AUG, noise)
-            rows = patchify_video_latents(z, (1, 2, 2)).contiguous()
+            rows = ref2va_condition_rows(self.sched, [z], (1, 2, 2), generator, self.dev)
             grid, _ = frame_position_grid(z.shape[3], z.shape[4], 2, 2)
-            return rows.cpu(), grid.double()
+            return rows, grid
+
+    @torch.no_grad()
+    def portrait(self, session, generator):
+        """Encode the opening frame at target resolution, followed by any appearance references."""
+        from gwm_elysium.core.data import resize_frames
+        from gwm_elysium.pipeline.references import (
+            MiniMaxH3ImageReference,
+            check_ref2va_references,
+            normalize_reference_image,
+        )
+
+        frame = session.first_frame
+        if frame.shape[:2] != (session.height, session.width):
+            frame = resize_frames([frame], session.height, session.width)[0]
+        images = [Image.fromarray(frame)]
+        for entry in session.refs:
+            image = normalize_reference_image(entry["pil"].convert("RGB"), REFERENCE_EDGE, 1048576)
+            images.append(image)
+        refs = [MiniMaxH3ImageReference(image=image) for image in images]
+        check_ref2va_references(refs)
+        rows, grids = zip(*(self.encode_reference(image, generator, native_precision=False) for image in images))
+        return torch.cat(rows), grids, refs
 
     @torch.no_grad()
     def images(self, ref_entries: list[dict], seed: int):
@@ -253,8 +271,9 @@ class LiveEncoder:
                 self._ref_vae_cache.move_to_end(ckey)
             else:
                 im_norm = normalize_picture(pil, len(entries), align)
-                rows, grid = self.encode_reference(im_norm, noise_seed)
-                cached = (rows, grid, im_norm)
+                generator = torch.Generator(device=self.dev).manual_seed(noise_seed)
+                rows, grid = self.encode_reference(im_norm, generator, native_precision=True)
+                cached = (rows.cpu(), grid, im_norm)
                 while len(self._ref_vae_cache) >= 64:
                     self._ref_vae_cache.popitem(last=False)
                 self._ref_vae_cache[ckey] = cached

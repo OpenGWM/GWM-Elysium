@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#05060b" />
+    <title>数字人对话 · GWM-Elysium-v1</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script type="module" src="/static/app.js"></script>
+  </head>
+  <body data-pick="idle">
+    <header class="topbar">
+      <a class="brand" href="/expo"><b>GWM-Elysium-v1</b><span>智能体驱动实时交互世界模型</span></a>
+      <nav class="nav"><a href="/expo" class="on" aria-current="page">数字人对话</a></nav>
+      <button class="tb-tool" id="fs" aria-label="全屏" title="全屏 (F)">
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+      </button>
+    </header>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div class="grain"></div>
+
+    <!-- 1. pick -->
+    <section id="pick">
+      <div id="p-photo"><img id="p-img" alt="" /></div>
+      <div class="p-text">
+        <span class="eyebrow" id="p-eyebrow">Meet someone</span>
+        <h1 class="neon" id="p-name" aria-live="polite"></h1>
+        <p class="neon" id="p-ask">今天，<br />想遇见谁？</p>
+        <div id="p-flick"></div>
+        <p id="p-bio"></p>
+        <p id="p-hook"></p>
+        <div class="p-acts">
+          <button class="btn primary" id="roll" disabled>随机遇见</button>
+          <button class="btn" id="go" hidden>进入对话</button>
+        </div>
+        <p class="keys"><kbd>SPACE</kbd>随机 <kbd>ENTER</kbd>进入 <kbd>F</kbd>全屏</p>
+      </div>
+      <div class="p-foot"><span>Every frame is generated live</span><span>No pre-recorded footage</span></div>
+    </section>
+
+    <!-- 2. stage -->
+    <section id="stage" inert>
+      <div class="info">
+        <span class="eyebrow">In conversation</span>
+        <h2 class="neon" id="s-name"></h2>
+        <p id="s-bio"></p>
+        <p id="s-hook"></p>
+        <p id="said" aria-live="polite"></p>
+        <canvas id="wave" aria-hidden="true"></canvas>
+        <p class="about">
+          她的画面和声音由 GWM-Elysium-v1 逐帧实时生成，<br />没有任何预先录制的片段。<br />你说的每一句，她都当场回应。
+        </p>
+        <div class="back-row">
+          <button class="btn back" id="back">换一位</button>
+          <button class="btn back" id="stop" hidden>打断</button>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="player hud" id="player">
+          <img id="poster" alt="" /><video playsinline muted></video><video playsinline muted></video>
+          <div class="shade"></div>
+          <div class="connecting">正在连线…</div>
+          <div id="echo"></div>
+          <div id="notice" role="status" hidden></div>
+          <div id="queued" hidden>正在准备…</div>
+          <button id="resume" type="button" hidden>点按播放</button>
+          <button id="sound" aria-label="声音">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 9v6h4l5 4V5L8 9z" />
+              <path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="acts" id="acts">
+        <div class="group">
+          <h3>Talk <span>聊点什么</span></h3>
+          <div class="talk-wrap">
+            <div class="talk" id="talk"></div>
+            <canvas id="talk-fx" aria-hidden="true"></canvas>
+          </div>
+        </div>
+        <div class="group">
+          <h3>Gesture <span>请她做个动作</span></h3>
+          <div class="moves" id="moves"></div>
+        </div>
+        <div class="group">
+          <h3>Wear <span>换一身</span><button class="props-more" data-for="wear" type="button">换一批</button></h3>
+          <div class="props" id="pw"></div>
+        </div>
+        <div class="group">
+          <h3>Hold <span>递给她</span><button class="props-more" data-for="hold" type="button">换一批</button></h3>
+          <div class="props" id="ph"></div>
+        </div>
+        <button class="upload" id="upload">上传自己的图片</button>
+        <form id="say" autocomplete="off">
+          <input
+            id="text"
+            aria-label="输入对话"
+            maxlength="120"
+            enterkeyhint="send"
+            placeholder="或者，直接对她说…"
+          />
+          <button id="send" disabled>发送</button>
+        </form>
+      </div>
+    </section>
+
+    <div id="ref-sheet" inert>
+      <div class="card">
+        <img id="ref-prev" alt="" />
+        <div class="row">
+          <button class="btn primary" data-w="wear">让她穿上</button
+          ><button class="btn" data-w="hold">让她拿着</button>
+        </div>
+      </div>
+    </div>
+    <input id="ref-file" type="file" accept="image/*" hidden />
+  </body>
+</html>

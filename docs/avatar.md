@@ -2,6 +2,28 @@
 
 Use `avatar` to animate a portrait, script a line or respond to a visitor. The avatar planner pairs speech with gestures. An `AvatarSession` tracks what the visitor heard across turns.
 
+## Browser demo
+
+Install the [inference dependencies and weights](../README.md#prepare-the-weights) and [download TAEH3](../README.md#live-demo). Start a Qwen4-35B-A3B-FP8 endpoint with streaming chat enabled.
+
+```bash
+export AVATAR_CHAT_BASE_URL=http://127.0.0.1:8001/v1
+export AVATAR_CHAT_MODEL=Qwen/Qwen4-35B-A3B-FP8
+
+gwm-elysium avatar serve --profile 8gpu_h200 \
+  --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" --port 8000
+```
+
+Open [the conversation page](http://127.0.0.1:8000/expo). Pick a character or [start with a café host](http://127.0.0.1:8000/expo?who=av-room). Send a question, choose a gesture, try an outfit or hand the character a prop. A new instruction interrupts playback and cancels the current render at a chunk boundary.
+
+The [dialogue planner](../gwm_elysium/avatar/expo.py) combines the selected character’s persona with `EXPO_SYSTEM` to stream the first line and gesture. A separate `TOPICS` prompt suggests follow-up questions. A [local template](../gwm_elysium/avatar/direction.py) combines the spoken line with the character’s voice, setting, gesture and picture references. The renderer receives the actual pictures. The app records what the visitor heard and resumes from the displayed frame after an interruption.
+
+Every 15 seconds of playback, the next clip starts from the original portrait or the saved frame from the latest outfit change. A listening clip can end early to meet this boundary. If the avatar is speaking, the current clip finishes first. Dialogue history and active props carry over.
+
+The eight-GPU profile uses one host and seven sequence-parallel workers. The four-step renderer generates clips of up to four seconds at 768 × 1344 and 24 fps. The browser plays H.264 and AAC fragments over WebSocket as they arrive and buffers the next clip during playback.
+
+`avatar serve` defaults to TAEH3 video decoding. It reads `weights/TAEH3/taeh3.safetensors` from the working directory. Set `TAE` or pass `--taeh3-model PATH` to use a different file. Pass `--decode exact` for native VAE decoding without TAEH3. Portraits and references always use the native encoder. Both decoders use the same audio path. Offline avatar clips use the native VAE.
+
 ## Script a clip
 
 Save your portrait as `portrait.png`. With the [base installation](../README.md#install), preview the prompt on CPU.

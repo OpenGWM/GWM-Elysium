@@ -80,10 +80,15 @@ def stream_reply(
         {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
     ]
     cfg = turn_settings(settings, max_tokens=110, timeout=5)
+    yield from stream_lines(cfg, messages, persona.language, first_only)
+
+
+def stream_lines(cfg: Settings, messages: list, language: str, first_only: bool = False) -> Iterator[Performance]:
+    """Release the first line while the chat worker collects the rest of this turn."""
     first: Future[Performance] = Future()
 
     def collect():
-        with closing(reply_lines(cfg, messages, persona.language)) as lines:
+        with closing(reply_lines(cfg, messages, language)) as lines:
             head = Performance(*next(lines))
             if first_only:
                 return [head]
@@ -127,6 +132,13 @@ def rewrite_action(persona: Persona, part: Performance, settings: Settings) -> P
     return replace(part, action=lines[0], ambience=lines[1] if len(lines) > 1 else part.ambience)
 
 
+def speech_cue(persona: Persona, line: str, *, speaker: str = "the person from <Picture 1>") -> str:
+    return (
+        f"At 00:00.000, {speaker} (S1), who has {persona.voice}, "
+        f"immediately begins speaking and says: <d>[{persona.language}] {line}</d>"
+    )
+
+
 def compile_prompt(persona: Persona, part: Performance, *, identity_reference: bool = False) -> str:
     """The first image sets the opening pose. Only Ref2VA gets a separate identity portrait."""
     opening = (
@@ -140,10 +152,7 @@ def compile_prompt(persona: Persona, part: Performance, *, identity_reference: b
 
     if part.line:
         action = part.action or "The speaker makes a subtle gesture while speaking."
-        body = (
-            f"At 00:00.000, the person from <Picture 1> (S1), who has {persona.voice}, "
-            f"immediately begins speaking and says: <d>[{persona.language}] {part.line}</d> {action}"
-        )
+        body = f"{speech_cue(persona, part.line)} {action}"
     else:
         action = part.action or "The speaker listens attentively and nods gently."
         body = f"{action} Their lips stay closed. They do not speak."

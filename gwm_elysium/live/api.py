@@ -9,6 +9,7 @@ import torch
 from gwm_elysium.core.checkpoint import SGF_STEPS
 
 from .engine.audio_stream import CHUNK_PIXEL_FRAMES
+from .engine.dit_schedule import FIRST_CHUNK_STEPS
 from .engine.session import LiveAVSession, cue_schedule
 
 
@@ -40,6 +41,7 @@ def create_app(host):
     from fastapi.staticfiles import StaticFiles
     from pydantic import ValidationError
 
+    from .presets import attach_preset_planner
     from .requests import PACKAGED_ASSETS, VIDEOS, Edit, Point, Prompt, SessionRequest, asset, decode_image, is_asset
     from .streaming import attach_streams
 
@@ -56,6 +58,7 @@ def create_app(host):
     web = PACKAGED_ASSETS.parent
     app.mount("/static", StaticFiles(directory=web), name="static")
     attach_streams(app, host.sessions)
+    attach_preset_planner(app, host.pe)
     demo_dir = Path(args.assets_dir).resolve() if args.assets_dir else PACKAGED_ASSETS
     width, height = aligned(args.width), aligned(args.height)
     decoder = "exact" if args.decode == "taeh3" and host.taeh3 is None else args.decode
@@ -82,6 +85,7 @@ def create_app(host):
             "audio_capable": host.audio_capable,
             "dist_vae_decode": host.dist_vae_decode,
             "taeh3_available": host.taeh3 is not None,
+            "taeh3_encode": bool(args.taeh3_encode),
             "pe_mode": host.pe.cfg.mode,
             "pe_model": host.pe.model,
             "pe_vlm_available": host.pe.model is not None,
@@ -125,6 +129,7 @@ def create_app(host):
             "default_height": height,
             "steps": SGF_STEPS,
             "default_steps": SGF_STEPS,
+            "first_chunk_steps": FIRST_CHUNK_STEPS,
             "valid_steps": [SGF_STEPS],
             **capabilities(),
             "default_kv_window": args.kv_window,
@@ -173,12 +178,12 @@ def create_app(host):
         save_path = body.save_path(args.allow_save_dir)
         if sample and save_path and Path(save_path) == Path(sample).resolve():
             raise HTTPException(422, "The recording would overwrite its source video")
-        refs = body.load_refs(demo_dir)
+        refs = [] if body.passthrough else body.load_refs(demo_dir)
         try:
             cues, result = cue_schedule(body.cues, body.max_chunks, refs, require_compiled=args.require_pe)
         except (TypeError, ValueError) as exc:
             raise HTTPException(422, str(exc)) from exc
-        if result is None and (body.instruction or body.compiled_prompt or args.require_pe):
+        if result is None and not body.passthrough and (body.instruction or body.compiled_prompt or args.require_pe):
             result = body.compile(
                 host, refs, sample=sample, defer=body.defer_pe and not sample and not cues, strict=args.require_pe
             )
@@ -194,6 +199,7 @@ def create_app(host):
             and (bool(args.audio) if body.audio_enabled is None else body.audio_enabled),
             source_mode=body.source_mode,
             sample_path=sample,
+            passthrough=body.passthrough and result is None,
             prompt=result["compiled_prompt"] if result else "",
             refs=refs,
             seed=args.seed if body.seed is None else body.seed,
@@ -222,7 +228,7 @@ def create_app(host):
         if body.clear_refs and body.refs:
             raise HTTPException(422, "Cannot set and clear reference images together")
         refs = body.load_refs(demo_dir)
-        if not refs and not body.clear_refs:
+        if not refs and not (body.clear_refs or body.restart):
             with session.edit_lock:
                 refs = list(session.accepted_refs)
         result = body.compile(host, refs, session=session, strict=args.require_pe or body.opening_pe)
@@ -251,11 +257,21 @@ def create_app(host):
                 raise HTTPException(409, "Session is no longer active")
             if body.opening_pe and (session.edit_revision or session.meta.get("cue_frames")):
                 raise HTTPException(409, "The opening prompt has been superseded")
-        refs, result = await asyncio.to_thread(prepare_edit, session, body)
-        prompt = result["compiled_prompt"]
+        if body.passthrough:
+            refs, result, prompt = [], None, ""
+        else:
+            refs, result = await asyncio.to_thread(prepare_edit, session, body)
+            prompt = result["compiled_prompt"]
         with session.edit_lock:
             if session.stop or host.active_sid != sid:
                 raise HTTPException(409, "Session stopped before the edit was accepted")
+            if body.base_revision is not None and (
+                body.base_revision != session.applied_revision
+                or body.base_revision != session.edit_revision
+                or session.meta.get("cue_frames")
+                or arrival != session.edit_arrival_seq
+            ):
+                raise HTTPException(409, "The source edit has changed.")
             superseded = arrival < session.last_accepted_arrival_seq
             if not superseded:
                 session.last_accepted_arrival_seq = arrival
@@ -265,7 +281,9 @@ def create_app(host):
                     "revision": session.edit_revision,
                     "prompt": prompt,
                     "refs": refs,
-                    "clear_hist": body.clear_hist,
+                    "clear_hist": body.clear_hist or body.passthrough or body.restart,
+                    "restart": body.restart,
+                    "passthrough": body.passthrough,
                 }
             revision = session.edit_revision
         return {"ok": True, "revision": revision, "superseded": superseded, "compiled_prompt": prompt, "pe": result}

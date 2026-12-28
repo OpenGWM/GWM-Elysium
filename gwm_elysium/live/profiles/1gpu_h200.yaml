@@ -2,8 +2,6 @@
 # The local fast path needs no planning service.
 gpus: 1
 kv_window: 6
-decode: exact
 pe: fast
 fp8: true
 graph: true
-refresh_chunks: 9

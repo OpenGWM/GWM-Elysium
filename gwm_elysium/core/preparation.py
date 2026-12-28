@@ -87,6 +87,11 @@ def encode_references(vae, geometry, device, *, native_precision):
     return latents
 
 
+def request_generator(seed):
+    """Seed the CPU stream shared by reference augmentations and SGF target draws."""
+    return torch.Generator().manual_seed((seed * 1_000_003**2) % (2**63 - 1))
+
+
 @torch.no_grad()
 def prepare_omni_inputs(
     transformer,
@@ -109,7 +114,7 @@ def prepare_omni_inputs(
     geometry = document_geometry(batch, config, vae)
     shape = geometry.target_shape
     # Keep the checkpoint's per-request seed mapping and draw reference noise first.
-    generator = torch.Generator().manual_seed((seed * 1_000_003**2) % (2**63 - 1))
+    generator = request_generator(seed)
 
     def encode(text, references, **options):
         return encode_prompt(

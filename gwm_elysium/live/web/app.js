@@ -1,6 +1,6 @@
 import { apiUrl, request, stopRemote } from "./api.js";
 import {
-  bindCamera, initializeSources, startWebcam, startWebcamUplink, stopWebcam, updateSourceModeUI,
+  bindCamera, captureCurrentFrameDataUrl, initializeSources, startWebcam, startWebcamUplink, stopWebcam, updateSourceModeUI,
 } from "./camera.js";
 import { createEditor, showPrompt } from "./editor.js";
 import { attachMsePlayer, bindPlayback, setPlaybackAudio } from "./playback.js";
@@ -40,6 +40,7 @@ function setControls(state) {
   $("audioSelect").disabled = !idle || !config?.audio_capable;
   $("btnStop").disabled = !(running || state === "starting");
   $("btnRefresh").disabled = !running;
+  $("btnReset").disabled = !idle && !running;
   $("btnDownload").disabled = !lastSid;
   $("stageInvite").classList.toggle("hidden", !idle);
   $("dock").inert = $("peDrawer").inert = !idle && !running;
@@ -55,7 +56,7 @@ async function startStream(forceMode) {
     return;
   }
 
-  const session = { sequence: 0, revision: 0, applied: 0 };
+  const session = { sequence: 0, revision: 0, applied: 0, timed: cues.length > 0 };
   active = session;
   const current = () => active === session;
   const stop = message => { if (current()) stopStream(message); };
@@ -72,8 +73,9 @@ async function startStream(forceMode) {
     await pendingStop;
     if (!current()) return;
     const [width, height] = $("resSelect").value.split("x").map(Number);
-    setLoader(true, "正在规划音视频条件并启动首块推理…");
     const opening = editor.prompt();
+    queueEnhancement(session, 0);
+    setLoader(true, opening.passthrough ? "正在连接原画…" : "正在规划音视频条件并启动首块推理…");
     const creation = request("/api/session", {
       width, height, cues,
       defer_pe: $("deferPe").checked,
@@ -103,12 +105,13 @@ async function startStream(forceMode) {
       ? "计划切换帧（从 0 计）为 " + frames.join("、")
       : "本次会话没有定时编辑。";
     showPrompt(pe);
-    const planOpening = () => {
-      if (current() && !session.sequence) applyEdit("开场提示词", opening);
-    };
     session.stopPlayer = attachMsePlayer(sid, {
-      onReady: pe?.deferred ? planOpening : null,
-      onDrain: () => { session.stopUplink?.(); stopWebcam(); },
+      onReady: () => {
+        if (!current() || session.sequence) return;
+        if (pe?.deferred) applyEdit("开场提示词", { opening });
+        else enhancePreset(session);
+      },
+      onDrain: () => { cancelEnhancement(); session.stopUplink?.(); stopWebcam(); },
       onStop: stop,
     });
     if (mode === "webcam") session.stopUplink = startWebcamUplink(sid, stop);
@@ -122,19 +125,69 @@ async function startStream(forceMode) {
   }
 }
 
-async function applyEdit(label, opening = null) {
+function cancelEnhancement() {
+  if (active) active.enhancement = null;
+  $("enhanceStatus").textContent = "";
+}
+
+function queueEnhancement(session, revision) {
+  if (session.timed || !$("enhancePreset").checked) return;
+  const prompt = editor.presetPrompt();
+  if (!prompt) return;
+  session.enhancement = { prompt, revision, sequence: session.sequence };
+  return session.enhancement;
+}
+
+async function enhancePreset(session) {
+  const job = session.enhancement;
+  const { sid } = session;
+  const current = () => active === session && session.sid === sid && session.enhancement === job
+    && session.sequence === job.sequence && session.revision === job.revision;
+  if (!job || !current()) return;
+  const status = $("enhanceStatus");
+  try {
+    const frame = captureCurrentFrameDataUrl();
+    if (!frame) {
+      status.textContent = "暂无原帧";
+      return;
+    }
+    status.textContent = "增强中…";
+    const result = await request("/api/pe/preset", { frame_b64: frame, compiled_prompt: job.prompt });
+    if (!current()) return;
+    if (result.compiled_prompt === job.prompt) {
+      status.textContent = "沿用预设";
+      return;
+    }
+    const { pe, revision, superseded } = await request(`/api/edit/${sid}`, {
+      compiled_prompt: result.compiled_prompt, clear_hist: false, base_revision: job.revision,
+    });
+    if (!current()) return;
+    if (superseded) return cancelEnhancement();
+    session.revision = session.enhancedRevision = revision;
+    showPrompt(pe);
+    status.textContent = `已增强 · ${Math.round(result.elapsed_ms)} ms`;
+  } catch {
+    if (current()) status.textContent = "增强失败，沿用预设";
+  }
+}
+
+async function applyEdit(label, { opening, ...options } = {}) {
   if (!currentId()) return;
   const session = active;
   const seq = ++session.sequence;
-  setToast(opening ? "正在后台规划开场条件…" : `正在热切换「${label}」（画面 + 32 kHz 立体声）...`);
+  cancelEnhancement();
+  const enhancement = options.restart && queueEnhancement(session);
+  setToast(opening ? "正在后台规划开场条件…" : `正在切换「${label}」…`);
   try {
     const data = opening ? { ...opening, refs: undefined, opening_pe: true } : {
       ...editor.prompt(),
       clear_hist: true,
+      ...options,
     };
     const { pe, revision, superseded } = await request(`/api/edit/${session.sid}`, data);
     if (active !== session || seq !== session.sequence || superseded || revision <= session.revision) return;
     session.revision = revision;
+    if (enhancement) enhancement.revision = revision;
     showPrompt(pe);
     editor.updateActiveBadge();
     setToast(`已提交「${label}」，将在下一段画面生效。`);
@@ -149,6 +202,7 @@ async function applyEdit(label, opening = null) {
 function stopStream(message) {
   const session = active;
   if (!session) return;
+  cancelEnhancement();
   active = null;
   clearInterval(session.timer);
   session.stopUplink?.();
@@ -178,9 +232,10 @@ async function pollStats() {
     if (active !== session) return;
     if (st.sid !== session.sid || st.instance_id !== config.instance_id) return stopStream("服务已切换，请刷新页面");
     if (st.error) return stopStream("服务端错误，" + st.error);
-    if (st.applied_revision > session.applied && st.applied_revision >= session.revision) {
+    if (st.applied_revision > session.applied && st.applied_revision === session.revision) {
       session.applied = st.applied_revision;
-      flashStage();
+      if (session.applied !== session.enhancedRevision) flashStage();
+      if (!st.done && session.enhancement?.revision === session.applied) enhancePreset(session);
     }
     if (st.meta.last_edit_error && session.lastError !== st.meta.last_edit_error) {
       setToast("切换失败，" + st.meta.last_edit_error);
@@ -230,16 +285,23 @@ async function boot() {
   };
 
   try {
-    const [health, cfg, presets] = await Promise.all([
+    const [health, cfg, presets, enhancer] = await Promise.all([
       request("/api/health"), request("/api/config"), loadPresets().catch(() => []),
+      request("/api/pe/preset").catch(() => null),
     ]);
     if (!health.ok || health.instance_id !== cfg.instance_id) throw new Error("服务尚未就绪，请刷新页面");
     config = cfg;
+    if (enhancer?.available) {
+      $("enhanceOption").hidden = false;
+      $("enhanceOption").title = `默认直接使用预设提示词。勾选后，${enhancer.model} 只在开场和切换单个带图预设时读取一帧原视频，按原画调整提示词。定时编辑不启用。`;
+      $("enhancePreset").onchange = cancelEnhancement;
+    }
     bindCamera(currentId, cfg.pe_vlm_available);
     editor = createEditor({
       presets,
       currentId,
       apply: applyEdit,
+      cancelEnhancement,
       submit: label => active ? applyEdit(label) : startStream(),
       useVlm: cfg.pe_vlm_available,
     });

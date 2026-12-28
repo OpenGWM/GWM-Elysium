@@ -2,5 +2,3 @@
 nodes: 2
 gpus: 16
 kv_window: 8
-refresh_chunks: 9
-decode: exact

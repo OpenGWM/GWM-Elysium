@@ -9,7 +9,6 @@ from PIL import Image
 
 from gwm_elysium.live.api import create_app
 from gwm_elysium.live.engine.audio_stream import AVFmp4Sink
-from gwm_elysium.pe.captions import live_instruction
 
 
 def test_sample_mode_uses_packaged_video_when_no_name_is_given(live_host):
@@ -38,13 +37,11 @@ def test_packaged_presets_replay_with_their_reference_images(live_host):
             body = {
                 "instruction": card["instruction_en"],
                 "refs": [dict(ref, packaged=True) for ref in card["refs"]],
-                "compiled_prompt": card.get("compiled_prompt", ""),
+                "compiled_prompt": card["compiled_prompt"],
             }
             plan = client.post("/api/pe/compile", json=body).raise_for_status().json()
-            if body["compiled_prompt"]:
-                assert plan["compiled_prompt"] == card["compiled_prompt"]
-            else:
-                assert live_instruction(plan["compiled_prompt"]) == card["instruction_en"]
+            assert plan["effective_backend"] == "precompiled"
+            assert plan["compiled_prompt"] == card["compiled_prompt"]
 
 
 def test_resolution_limit_and_reference_snapshot(live_host, tmp_path):

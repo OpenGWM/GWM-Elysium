@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+from itertools import product
+
 import torch
 import torch.distributed as dist
 
 from gwm_elysium.core.ar.av_objectives import audio_times
 from gwm_elysium.core.ar.sgf import stochastic_schedule
+from gwm_elysium.core.checkpoint import SGF_STEPS
 
 from .dit_worker import DT
+
+FIRST_CHUNK_STEPS = 8
 
 
 def supported_shifts(args, low_vram=False):
@@ -28,8 +33,8 @@ class ScheduleTables:
         self.pair_cache = {}
         self.project(saved.get("sgf_final_step_size_scale", 1.0), group if low_vram else None, leader)
 
-    def schedule(self, video_shift, audio_shift, audio_enabled):
-        video, audio = self._schedules[video_shift, audio_shift]
+    def schedule(self, video_shift, audio_shift, audio_enabled, *, steps=SGF_STEPS):
+        video, audio = self._schedules[steps, video_shift, audio_shift]
         return video, audio if audio_enabled else video
 
     def conditioning(self, tags, n_text, *, with_media=True):
@@ -44,13 +49,13 @@ class ScheduleTables:
     @torch.no_grad()
     def project(self, final_scale, group, leader):
         needed_pairs = {(1.0, 1.0)}
-        for video_shift in self.valid_video_shifts:
-            clock = stochastic_schedule(video_shift, self.dev, final_scale)[:-1].cpu()
+        for steps, video_shift in product((SGF_STEPS, FIRST_CHUNK_STEPS), self.valid_video_shifts):
+            clock = stochastic_schedule(video_shift, self.dev, final_scale, steps=steps)[:-1].cpu()
             video = clock.tolist()
             needed_pairs.update((round(tv, 6), round(tv, 6)) for tv in video)
             for audio_shift in self.valid_audio_shifts:
                 audio = audio_times(clock, video_shift, audio_shift).tolist()
-                self._schedules[video_shift, audio_shift] = video, audio
+                self._schedules[steps, video_shift, audio_shift] = video, audio
                 needed_pairs.update((round(tv, 6), round(ta, 6)) for tv, ta in zip(video, audio, strict=True))
 
         text = round(self.text_t, 6)

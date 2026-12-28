@@ -25,7 +25,7 @@ def prompt_positions(tags, images):
     return positions, tags
 
 
-def session_metadata(session, spatial_ratio, tags, ref_grids=(), *, warmup=False):
+def session_metadata(session, spatial_ratio, tags, ref_grids=(), *, warmup=False, sliding=False):
     """Reserve non-overlapping slots for text, per-chunk Qwen, source, references and target."""
     from gwm_elysium.pipeline.minimax_h3_packing import frame_position_grid, temporal_position_grid
 
@@ -33,17 +33,22 @@ def session_metadata(session, spatial_ratio, tags, ref_grids=(), *, warmup=False
     lat_h, lat_w = height // spatial_ratio, width // spatial_ratio
     frame_grid, width_grid = frame_position_grid(lat_h, lat_w, 2, 2)
     patches = (width // 32) * (height // 32)
+    # Sliding positions reuse the original nine-slot layout regardless of reset cadence.
+    horizon = 9 if sliding else session.refresh_chunks
     if warmup:
         # Reserve room for longer prompts and refreshes before capturing graphs.
         text_slot = 4096
         qwen_slot = max(512, ((patches + 96 + 63) // 64) * 64)
-        slots = max(session.kv_window, session.refresh_chunks + 2, 16)
+        slots = max(session.kv_window, horizon + 2, 16)
     else:
         text_slot = max(4096, ((len(tags) + 255) // 256) * 256)
         qwen_slot = max(256, ((patches + 48 + 63) // 64) * 64)
-        slots = max(session.kv_window, session.refresh_chunks)
+        slots = max(session.kv_window, horizon)
     source_t0 = float(text_slot + slots * qwen_slot)
     target_t0 = source_t0 + slots * DT_CHUNK + 4.0
+    if getattr(session, "first_frame", None) is not None:
+        # An image-only prefix has no temporal Qwen or source slots.
+        target_t0 = float(len(tags) + len(ref_grids))
     positions, tags = prompt_positions(tags.cpu(), image_positions(ref_grids, target_t0))
     return {
         "epoch": getattr(session, "epoch", 0),

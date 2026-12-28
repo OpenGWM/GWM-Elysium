@@ -217,6 +217,11 @@ class QwenChat:
         )
         return model, processor
 
+    def prepare(self):
+        if self.components is None:
+            self.components = self.load()
+        return self.components
+
     def generate(self, system, content, max_tokens):
         import torch
 
@@ -227,9 +232,7 @@ class QwenChat:
         ]
         # Follow the same lock order as the conditioner, including CPU offload.
         with self.outer_lock, self.lock, self.context(), torch.no_grad():
-            if self.components is None:
-                self.components = self.load()
-            model, processor = self.components
+            model, processor = self.prepare()
             device = next(model.parameters()).device
             text = processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
             inputs = processor(text=[text], images=images, padding=True, return_tensors="pt").to(device)

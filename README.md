@@ -65,7 +65,7 @@ https://github.com/user-attachments/assets/eaa270ba-8ff3-4948-85c3-db3a6d679304
 
 - **Omni Planner** interprets each request, tracks the scene across turns and updates the conditions affected by an edit.
 - **Stateful Multimodal Reference Sequence** $\mathcal{R}_t=(P_t,I_t,F_t,V_t,S_t)$ pairs the structured conditioning specification $P_t$ with the active reference pictures $I_t$, first frame $F_t$, source video $V_t$ and structural control $S_t$.
-- **Omni Streaming Renderer** jointly denoises video and stereo audio in four steps per chunk. Each chunk contains 17 frames at 24 fps and matching 32 kHz audio.
+- **Omni Streaming Renderer** jointly denoises video and stereo audio in four steps per chunk. Live editing uses eight steps for the first chunk of each new generation. Each chunk contains 17 frames at 24 fps and matching 32 kHz audio.
 
 For a single request, the [Standalone Conditioning Planner](docs/rewriter.md) returns $P_t$ as `model_prompt`. During a conversation, the [avatar session](docs/avatar.md#handle-interruptions) tracks how much of each response the listener heard.
 
@@ -88,11 +88,11 @@ All seven tasks take a text instruction. AV stands for audiovisual.
 | Image-and-text-to-AV | First frame | `generate --task image_and_text_to_av --picture start.jpg` |
 | Live video editing | Camera or source video | [`live`](#live-demo) or [`live --mode quality`](docs/quality.md) |
 | Reference-guided generation and editing | 1–9 pictures, plus a source video for editing | [`reference_guided_generation` and `reference_guided_editing`](docs/rewriter.md#choose-a-task) |
-| Conversational avatars | Portrait or last displayed frame | [`avatar`](docs/avatar.md) requires `--portrait`. Add `--first-frame` to continue a clip. |
+| Conversational avatars | Portrait or last displayed frame | [`avatar serve`](docs/avatar.md#browser-demo) for conversation, [`avatar --portrait`](docs/avatar.md#script-a-clip) for a scripted clip. |
 | Spatial video rendering | Viewpoint-dependent scene and optional identity reference | Requires an external 3D Gaussian splatting front end. |
 | Proxy video rendering | Control video and optional first frame | `generate --task proxy_video_rendering --video proxy.mp4` |
 
-Live editing share [one planner](docs/rewriter.md#choose-a-task). Source-only edits use a local template. [Conversational avatars](docs/avatar.md) plan dialogue and actions separately.
+Live editing and generation share [one planner](docs/rewriter.md#choose-a-task). Source-only edits use a local template. [Conversational avatars](docs/avatar.md) pair dialogue and gestures with a local scene template.
 
 <a id="models"></a>
 
@@ -102,8 +102,9 @@ Live editing share [one planner](docs/rewriter.md#choose-a-task). Source-only ed
 | --- | ---: | --- |
 | MiniMax-H3 Ref2VA | 144 GB | [Base model on Hugging Face](https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/12253298adb81e36757eabebb81d2ba1c0cc70cc/Ref2VA) |
 | GWM-Elysium-v1 four-step LoRA | 16.6 GB | [Checkpoint files on Hugging Face](https://huggingface.co/OpenGWM/GWM-Elysium-v1/tree/main) · [Configuration files](checkpoints/GWM-Elysium-v1) |
+| TAEH3 for live editing and conversational avatars | 22.7 MB | [Original weights](https://github.com/madebyollin/taehv/tree/62f7591f59dfbb4c3c02b7a621d180a9eeaba26c/safetensors) · [Hugging Face mirror](https://huggingface.co/OzzyGT/taeh3) |
 
-Local rendering uses both components. [Turbo avatars](docs/avatar.md#use-a-turbo-service) run on a separate service.
+Local rendering requires Ref2VA and the four-step LoRA. The camera demo uses TAEH3 for video input and output. The [avatar web app](docs/avatar.md#browser-demo) uses it for video decoding. Offline rendering uses the native VAE. [Turbo avatars](docs/avatar.md#use-a-turbo-service) run on a separate service.
 
 <a id="quick-start"></a>
 
@@ -179,11 +180,21 @@ gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
 
 https://github.com/user-attachments/assets/305fec14-716f-45a1-973f-af7d9a99bd40
 
-Launch the server from the repository root. Video editing defaults to **1344 × 768** for both live sessions and complete files. The default planner runs locally.
+Download TAEH3 separately for the camera and avatar demos. Run these commands from the repository root.
+
+```bash
+hf download OzzyGT/taeh3 --revision 1b25d92b4791bcadf87a690543800a52b75ee1fb \
+  taeh3.safetensors LICENSE --local-dir weights/TAEH3
+export TAE="$PWD/weights/TAEH3/taeh3.safetensors"
+echo "4fd022bfcab08772fe0536b17ea1a3bbb5625be11e397868d1c5d891863d4c13  $TAE" | sha256sum -c -
+```
+
+Video editing defaults to **1344 × 768** for both live sessions and complete files. The [227 live presets](docs/live.md#preset-prompts) include ready-to-use prompts and 56 reference images.
 
 ```bash
 gwm-elysium live --profile 1gpu_h200 \
-  --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
+  --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" \
+  --taeh3-model "$TAE" --taeh3-encode --decode taeh3
 ```
 
 Open [localhost:8000](http://localhost:8000). For a remote server, [forward the port over SSH](docs/live.md#start-the-interface). Browse 227 presets, including 50 under **换人** (character changes), or combine up to four reference images.

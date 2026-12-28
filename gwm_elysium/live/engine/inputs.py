@@ -112,10 +112,11 @@ def prefetch(sess: LiveAVSession, encoder, output: queue.Queue, rope_mode: str):
     for index, (frames, stamp) in enumerate(chunks(sess)):
         if sess.stop:
             return
+        generation = index - sess.generation_start
         local = index - sess.history_start
-        timestamp = local % sess.refresh_chunks if rope_mode == "native_absolute" else index
-        encoded = encoder.video(frames, index, sess.seed, ts_chunk=timestamp)
-        if not put(output, (frames, timestamp, encoded, stamp), sess.cancel_ev):
+        timestamp = local % sess.refresh_chunks if rope_mode == "native_absolute" else generation
+        encoded = None if sess.passthrough else encoder.video(frames, generation, sess.seed, ts_chunk=timestamp)
+        if not put(output, (frames, generation, timestamp, encoded, stamp), sess.cancel_ev):
             return
         if sess.max_chunks and index + 1 >= sess.max_chunks:
             break

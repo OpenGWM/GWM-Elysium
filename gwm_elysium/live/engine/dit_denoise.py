@@ -22,6 +22,40 @@ def _copy_prefix(prefix, layer, keys, values):
         offset = end
 
 
+def chunk_noise(session, chunk, seed, layout, device, steps):
+    """Yield the same video-then-audio SGF draws on every rank, slicing only after sampling."""
+    from gwm_elysium.pipeline.latents import patchify_video_latents
+
+    shape = (1, 24, CHUNK_LAT, session.lat_h, session.lat_w)
+    state = getattr(session, "noise_state", None)
+    if state is None:
+        # A camera stream has no known duration and can restart at any chunk.
+        generator = torch.Generator(device=device).manual_seed(seed)
+    else:
+        # A finite TI2VA clip continues the offline CPU generator after the keyframe draw.
+        if chunk == 0:
+            session.generator = torch.Generator().set_state(state)
+            frames = CHUNK_LAT * session.max_chunks
+            ticks = audio_chunk_span(session.max_chunks - 1)[1] if session.audio_enabled else 0
+            session.noise_video = torch.randn(
+                (1, 24, frames, *shape[-2:]), generator=session.generator, dtype=torch.float32
+            )
+            session.noise_audio = torch.randn((2 * ticks, 32), generator=session.generator, dtype=torch.float32)
+        generator = session.generator
+
+    for step in range(steps):
+        if state is not None and step == 0:
+            start = chunk * CHUNK_LAT
+            offset = 2 * audio_chunk_span(chunk)[0]
+            video = session.noise_video[:, :, start : start + CHUNK_LAT]
+            audio = session.noise_audio[offset : offset + layout.nA]
+        else:
+            video = torch.randn(shape, generator=generator, device=generator.device, dtype=torch.float32)
+            audio = torch.randn((layout.nA, 32), generator=generator, device=generator.device, dtype=torch.float32)
+        rows = patchify_video_latents(video, (1, 2, 2))
+        yield rows[layout.v_sl].to(device, non_blocking=True), audio[layout.a_sl].to(device, non_blocking=True)
+
+
 class ChunkSampler:
     def __init__(self, layers, tables, rope_mode):
         self.layers = layers
@@ -125,11 +159,11 @@ class ChunkSampler:
         video_shift: float,
         audio_shift: float,
         v2v_kv,
+        *,
+        steps: int,
         defer_commit: bool = False,
     ):
         """Denoise a source chunk and commit its clean prediction to the session."""
-        from gwm_elysium.pipeline.latents import patchify_video_latents
-
         S, m, dev = session, self.model, self.dev
         nb = len(self.blocks)
         nV = S.chunk_rows
@@ -141,7 +175,9 @@ class ChunkSampler:
 
         # Global prompt, source conditions and committed target chunks share one row order.
         first = 0 if self.rope_mode == "native_absolute" else max(0, chunk_idx - max(2, S.kv_window) + 1)
-        prefix = [(self.layers.global_keys(S, first * DT_CHUNK), S.g_v), v2v_kv]
+        prefix = [(self.layers.global_keys(S, first * DT_CHUNK), S.g_v)]
+        if v2v_kv is not None:
+            prefix.append(v2v_kv)
         prefix.extend((k, v) for _, k, v in S.clean_hist)
         slot = sum(keys[0].shape[0] for keys, _ in prefix)
         stop = slot + R
@@ -208,21 +244,12 @@ class ChunkSampler:
             )
             return self.layers.target(g, xv_loc, xa_loc, temb, views, cos_n, sin_n, attn_fn)
 
-        # Draw identical noise across ranks before slicing.
-        gen = torch.Generator(device=dev).manual_seed(int(seed))
-        v_shape = (1, 24, CHUNK_LAT, S.lat_h, S.lat_w)
-        z0_v = torch.randn(v_shape, generator=gen, device=dev, dtype=torch.float32)
-        cur_v = patchify_video_latents(z0_v, (1, 2, 2))[g.v_sl]
-        if nA > 0:
-            z0_a = torch.randn((nA, 32), generator=gen, device=dev, dtype=torch.float32)
-            cur_a = z0_a[g.a_sl]
-        else:
-            cur_a = torch.empty((0, 32), device=dev, dtype=torch.float32)
-
-        ts_v, ts_a = self.tables.schedule(video_shift, audio_shift, nA > 0)
-        # One noise-to-clean step captures the same graph as a full four-step rollout.
+        ts_v, ts_a = self.tables.schedule(video_shift, audio_shift, nA > 0, steps=steps)
+        # A single denoising step captures the graph shared by both schedules.
         n_eff = 1 if S.warmup else len(ts_v)
 
+        draws = chunk_noise(S, chunk_idx, seed, g, dev, n_eff)
+        cur_v, cur_a = next(draws)
         for k in range(n_eff):
             tv0, ta0 = ts_v[k], ts_a[k]
             tv1 = ts_v[k + 1] if k < n_eff - 1 else 1.0
@@ -231,12 +258,9 @@ class ChunkSampler:
             x0_v = cur_v.float() + (1.0 - tv0) * vel_v
             x0_a = (cur_a.float() + (1.0 - ta0) * vel_a) if g.nA_loc > 0 else cur_a
             if k < n_eff - 1:
-                eps_v = patchify_video_latents(
-                    torch.randn(v_shape, generator=gen, device=dev, dtype=torch.float32), (1, 2, 2)
-                )[g.v_sl]
+                eps_v, eps_a = next(draws)
                 cur_v = tv1 * x0_v + (1.0 - tv1) * eps_v
                 if nA > 0:
-                    eps_a = torch.randn((nA, 32), generator=gen, device=dev, dtype=torch.float32)[g.a_sl]
                     cur_a = ta1 * x0_a + (1.0 - ta1) * eps_a
             else:
                 cur_v = x0_v
@@ -250,6 +274,8 @@ class ChunkSampler:
             )
             g.reported = True
 
+        if v2v_kv is None and chunk_idx + 1 == S.max_chunks:
+            return cur_v, cur_a, g, None
         commit_ctx = (session, chunk_idx, cur_v, cur_a, run_fwd, slot, stop, g)
         if defer_commit:
             return cur_v, cur_a, g, commit_ctx
