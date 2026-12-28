@@ -109,7 +109,7 @@ Live editing shares the [Standalone Conditioning Planner](rewriter.md) policy an
 
 To **preview and replay** a plan, call `POST /api/pe/compile` and pass `compiled_prompt` unchanged, including newlines, to `/api/session` or `/api/edit/{sid}` with the same references. The verifier checks the specification and any explicit replacement targets without another model call.
 
-Model-based planning allows **two attempts** per reference edit, including any revision. The browser server can fall back to local compilation. Inspect `pe.effective_backend` and `pe.fallback_reason` in the response. With `--pe gemini --require-pe`, planning failures return HTTP 502 and timed cues must be precompiled.
+The live editor can fall back to local planning if a model request fails. Inspect `pe.effective_backend` and `pe.fallback_reason` in the response. With `--pe gemini --require-pe`, planning failures return HTTP 502 and timed cues must be precompiled.
 
 Select **摄像头快速启动** to start with a local draft while using a model backend. Once playback starts, the browser requests a plan if the instruction is unchanged. Scheduled sessions and strict mode wait for planning before playback.
 

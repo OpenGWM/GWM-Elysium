@@ -87,7 +87,7 @@ All seven tasks take a text instruction. AV stands for audiovisual.
 | Image-and-text-to-AV | First frame | `generate --task image_and_text_to_av --picture start.jpg` |
 | Live video editing | Camera or source video | [`live`](#live-demo) or [`live --mode quality`](docs/quality.md) |
 | Reference-guided generation and editing | 1–9 pictures, plus a source video for editing | [`reference_guided_generation` and `reference_guided_editing`](docs/rewriter.md#choose-a-task) |
-| Conversational avatars | Identity portrait or first frame | [`avatar`](docs/avatar.md) |
+| Conversational avatars | Portrait or last displayed frame | [`avatar`](docs/avatar.md) requires `--portrait`. Add `--first-frame` to continue a clip. |
 | Spatial video rendering | Viewpoint-dependent scene and optional identity reference | Requires an external 3D Gaussian splatting front end. |
 | Proxy video rendering | Control video and optional first frame | `generate --task proxy_video_rendering --video proxy.mp4` |
 
