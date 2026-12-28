@@ -176,6 +176,8 @@ gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
 
 ## 🎮 Run the Streaming Demo
 
+https://github.com/user-attachments/assets/305fec14-716f-45a1-973f-af7d9a99bd40
+
 Launch the server from the repository root. The default planner runs locally.
 
 ```bash
