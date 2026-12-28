@@ -8,7 +8,7 @@
 
 [![Project Page](https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/)
 [![Demos](https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/#demos)
-[![Model](https://img.shields.io/badge/Model-Checkpoints-7351A4)](#models)
+[![Hugging Face](https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/OpenGWM/GWM-Elysium-v1)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/Code-Apache_2.0-35465C)](LICENSE)
 
@@ -33,6 +33,7 @@ https://github.com/user-attachments/assets/fca3a170-6c67-404e-84af-87ab0804f604
 
 ## 🔥 News
 
+- `2026/12/28` 🚀 We're releasing the [**GWM-Elysium-v1 model checkpoints**](https://huggingface.co/OpenGWM/GWM-Elysium-v1) on Hugging Face. [Try it!](#quick-start)
 - `2026/12/27` Released the **inference and prompt rewriting code** for GWM-Elysium-v1, including the browser demo, timed edits, conversational avatars, and benchmark replay.
 - `2026/12/12` Introduced GWM-Elysium-v1 and the [interactive demo gallery](https://opengwm.github.io/GWM-Elysium-v1/#demos).
 
@@ -81,7 +82,7 @@ The [prompt rewriter](docs/rewriter.md#choose-a-task) distinguishes reference-gu
 | Component | Size | Availability |
 | --- | ---: | --- |
 | MiniMax-H3 Ref2VA | 144 GB | [Base model on Hugging Face](https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/12253298adb81e36757eabebb81d2ba1c0cc70cc/Ref2VA) |
-| GWM-Elysium-v1 four-step LoRA | 16.6 GB | [Configuration files](checkpoints/GWM-Elysium-v1) are included. Public weights are coming soon. |
+| GWM-Elysium-v1 four-step LoRA | 16.6 GB | [Checkpoint on Hugging Face](https://huggingface.co/OpenGWM/GWM-Elysium-v1) · [Configuration files](checkpoints/GWM-Elysium-v1) |
 
 All local inference examples use this combination. The optional [Turbo avatar service](docs/avatar.md#use-a-turbo-service) uses a separate deployment. The technical report will be linked here when available.
 
@@ -141,7 +142,7 @@ export GWM_MODEL_ROOT="$PWD/weights/MiniMax-H3/Ref2VA"
 export CKPT="$PWD/checkpoints/GWM-Elysium-v1"
 ```
 
-Once you have the four-step adapter, place `lora_diffusion_pytorch_model.safetensors` alongside the two JSON files in `$CKPT`. The base model alone cannot run the examples below. Check the [adapter checksum](docs/reproduction.md#files) and validate the installation before loading the model.
+Download the [four-step LoRA adapter](https://huggingface.co/OpenGWM/GWM-Elysium-v1) and place `lora_diffusion_pytorch_model.safetensors` alongside the two JSON files in `$CKPT`. The base model alone cannot run the examples below. Check the [adapter checksum](docs/reproduction.md#files) and validate the installation before loading the model.
 
 ```bash
 gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
