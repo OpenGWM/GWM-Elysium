@@ -96,7 +96,7 @@ All seven tasks take a text instruction. AV stands for audiovisual.
 | Spatial video rendering | Viewpoint-dependent scene and optional identity reference | Requires an external 3D Gaussian splatting front end. |
 | Proxy video rendering | Control video and optional first frame | `generate --task proxy_video_rendering --video proxy.mp4` |
 
-Live editing and benchmark replay share [one planner](docs/rewriter.md#choose-a-task). Source-only edits use a local template. [Conversational avatars](docs/avatar.md) plan dialogue and actions separately.
+Live editing share [one planner](docs/rewriter.md#choose-a-task). Source-only edits use a local template. [Conversational avatars](docs/avatar.md) plan dialogue and actions separately.
 
 <a id="models"></a>
 
