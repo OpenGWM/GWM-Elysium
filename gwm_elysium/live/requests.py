@@ -16,6 +16,7 @@ from gwm_elysium.pe.live import LOCAL_MODES, format_live_edit
 
 VIDEOS = {".mp4"}
 IMAGES = {".png", ".jpg", ".jpeg", ".webp"}
+PACKAGED_ASSETS = Path(__file__).parent / "web" / "demo_assets"
 
 
 def decode_image(data_url: str) -> Image.Image:
@@ -41,6 +42,8 @@ def asset(root: Path, name: str, suffixes: set[str]) -> Path:
 class Reference(BaseModel):
     image_b64: str = ""
     demo_name: str = ""
+    packaged: bool = Field(default=False, exclude=True)
+    subject_group: str = ""
     role: str = "subject"
     type: str = ""
     operation: str = ""
@@ -51,8 +54,9 @@ class Reference(BaseModel):
         if self.image_b64:
             image = decode_image(self.image_b64)
         elif self.demo_name:
+            root = PACKAGED_ASSETS if self.packaged else directory
             try:
-                with Image.open(asset(directory, self.demo_name, IMAGES)) as source:
+                with Image.open(asset(root, self.demo_name, IMAGES)) as source:
                     image = source.convert("RGB")
             except OSError as exc:
                 raise HTTPException(422, "Invalid reference image") from exc

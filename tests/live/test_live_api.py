@@ -1,6 +1,5 @@
 """Live wire contracts with local stand-ins for the model workers."""
 
-from base64 import b64encode
 from io import BytesIO
 
 import av
@@ -10,6 +9,7 @@ from PIL import Image
 
 from gwm_elysium.live.api import create_app
 from gwm_elysium.live.engine.audio_stream import AVFmp4Sink
+from gwm_elysium.pe.captions import live_instruction
 
 
 def test_sample_mode_uses_packaged_video_when_no_name_is_given(live_host):
@@ -27,16 +27,24 @@ def test_sample_mode_uses_packaged_video_when_no_name_is_given(live_host):
 def test_packaged_presets_replay_with_their_reference_images(live_host):
     with TestClient(create_app(live_host)) as client:
         cards = client.get("/static/demo_assets/presets.json").json()
-        assert len(cards) == 22 and sum(bool(card.get("featured")) for card in cards) == 8
-        assert sum(len(card["refs"]) for card in cards) == 9
+        assert len(cards) == len({card["id"] for card in cards}) == 227
+        assert sum(card["category"] == "person" for card in cards) == 50
+        images = {ref["demo_name"] for card in cards for ref in card["refs"]}
+        assert len(images) == 56
+        for name in images:
+            client.get("/static/demo_assets/" + name).raise_for_status()
+
         for card in cards:
-            for ref in card["refs"]:
-                image = client.get("/static/demo_assets/" + ref.pop("demo_name")).raise_for_status()
-                ref["image_b64"] = "data:image/jpeg;base64," + b64encode(image.content).decode()
-                ref["source_target"] = ref.get("source_target") or ""
-            body = {"refs": card["refs"], "compiled_prompt": card["compiled_prompt"]}
+            body = {
+                "instruction": card["instruction_en"],
+                "refs": [dict(ref, packaged=True) for ref in card["refs"]],
+                "compiled_prompt": card.get("compiled_prompt", ""),
+            }
             plan = client.post("/api/pe/compile", json=body).raise_for_status().json()
-            assert plan["compiled_prompt"] == card["compiled_prompt"]
+            if body["compiled_prompt"]:
+                assert plan["compiled_prompt"] == card["compiled_prompt"]
+            else:
+                assert live_instruction(plan["compiled_prompt"]) == card["instruction_en"]
 
 
 def test_resolution_limit_and_reference_snapshot(live_host, tmp_path):

@@ -23,10 +23,12 @@ gwm-elysium live \
 
 Open [localhost:8000](http://localhost:8000) in a browser with Media Source Extensions, H.264 and AAC support. For a remote GPU server, run `ssh -N -L 8000:127.0.0.1:8000 user@gpu-host` on your laptop. Camera access requires localhost or HTTPS.
 
-1. Choose one of 22 presets or type an edit, such as “Change the background to a rainy street with reflected neon lights.” Nine presets include a reference image.
+1. Search the 227 presets or type an edit, such as “Change the background to a rainy street with reflected neon lights.” Select **展开** to browse the full grid.
 2. Click **打开摄像头** to start the camera. The **上传参考图** menu accepts up to four images. Assign each one a role for clothing, background, style or subject.
 3. Use **生效** to apply another instruction while the session is running. Open **条件 / 监控** to inspect the conditioning specification and timing.
 4. Select **结束** to stop the session and **下载 MP4** to save the recording.
+
+Choose **换人** to browse 50 character presets. A three-view portrait uses three of the four reference slots for one person. Select **叠加** to add an outfit or a background in the remaining slot. **组合** includes ready-made pairings. The server loads all 56 built-in images by name, so switching presets sends only the edit and its reference names.
 
 For **camera input**, the browser sends up to 12 JPEGs per second and leaves the microphone off. The server resamples frames to 24 fps and skips stale frames to keep up.
 

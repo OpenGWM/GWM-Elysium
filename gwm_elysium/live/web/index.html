@@ -120,13 +120,16 @@
   <div class="deckbar">
     <div class="cat-tabs" id="catTabs">
       <button class="cat-tab on" data-cat="featured">✨ 精选</button>
-      <button class="cat-tab" data-cat="vfx">🔥 炫酷特效</button>
-      <button class="cat-tab" data-cat="wardrobe">👔 虚拟换装</button>
-      <button class="cat-tab" data-cat="scene">🌍 实时换背景</button>
-      <button class="cat-tab" data-cat="style">🎨 艺术风格</button>
+      <button class="cat-tab" data-cat="person">👤 换人</button>
+      <button class="cat-tab" data-cat="vfx">🔥 特效</button>
+      <button class="cat-tab" data-cat="wardrobe">👔 换装</button>
+      <button class="cat-tab" data-cat="scene">🌍 换背景</button>
+      <button class="cat-tab" data-cat="style">🎨 风格</button>
+      <button class="cat-tab" data-cat="combo">🧩 组合</button>
       <button class="cat-tab" data-cat="all">全部</button>
     </div>
 
+    <input id="presetSearch" type="search" placeholder="搜索全部预设" aria-label="搜索全部预设" autocomplete="off">
     <div class="mode-seg" id="editModeSeg" title="单选覆盖：点卡片直接替换；叠加编辑：可同时叠穿汉服+火焰特效+背景">
       <button type="button" data-stack="0" class="on">↻ 单选</button>
       <button type="button" data-stack="1">＋ 叠加</button>
@@ -154,6 +157,7 @@
 
   <div class="rail-wrap">
     <div class="rail" id="presetRail"></div>
+    <p id="presetEmpty" role="status" hidden>没有匹配的预设，试试其他关键词</p>
     <button class="rail-arrow l" id="railLeft" aria-label="向左滚动">‹</button>
     <button class="rail-arrow r" id="railRight" aria-label="向右滚动">›</button>
   </div>

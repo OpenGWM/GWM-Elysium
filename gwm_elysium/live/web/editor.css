@@ -14,7 +14,7 @@
 .dock.expanded {
   position: fixed;
   left: 0; right: 0; bottom: 0;
-  height: 72vh;
+  height: 72dvh;
   box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.75);
 }
 .deckbar {
@@ -40,7 +40,7 @@
   background: transparent;
   color: var(--muted);
   font-size: 12px; font-weight: 600;
-  padding: 5px 10px;
+  padding: 5px 8px;
   border-radius: 7px;
   cursor: pointer;
   transition: all 0.15s;
@@ -52,6 +52,20 @@
   color: #fff;
   box-shadow: 0 0 0 1px rgba(79, 140, 255, 0.45) inset;
 }
+
+#presetSearch {
+  width: 140px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  padding: 7px 10px;
+}
+#presetSearch::placeholder { color: var(--muted); }
+#presetSearch:focus { outline: 1px solid var(--accent); }
+#presetEmpty { text-align: center; padding: 45px 0; font-size: 13px; color: var(--muted); }
 
 .mode-seg {
   display: inline-flex;
@@ -141,7 +155,8 @@
   grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
   overflow-y: auto;
   overflow-x: hidden;
-  max-height: calc(72vh - 95px);
+  max-height: 100%;
+  overscroll-behavior: contain;
   padding-bottom: 16px;
 }
 .lens-card {
@@ -163,13 +178,14 @@
   transform: translateY(-2px);
   border-color: rgba(79, 140, 255, 0.65);
 }
-.lens-card.act {
+.lens-card[aria-pressed="true"] {
   border-color: var(--teal);
   box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.28), 0 6px 18px rgba(45, 212, 191, 0.18);
 }
 .lens-cover {
   position: relative;
   height: 82px;
+  font-size: 36px;
   width: 100%;
   overflow: hidden;
   display: flex;
@@ -224,7 +240,23 @@
 .rail-arrow:hover { border-color: var(--accent); background: rgba(24, 34, 56, 0.95); }
 .rail-arrow.l { left: -4px; }
 .rail-arrow.r { right: -4px; }
-.dock.expanded .rail-arrow { display: none; }
+.dock.expanded .rail-arrow, .rail:empty ~ .rail-arrow { display: none; }
+
+@media (max-width: 900px) {
+  .dock { padding-inline: 8px; }
+  .dock.expanded { height: 90dvh; }
+  .dock.expanded .rail { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); }
+  .cat-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .cat-tab { padding: 9px 10px; }
+  .say-form { flex-basis: 100%; }
+  #presetSearch { flex: 1; min-width: 0; font-size: 16px; }
+  .up-menu { left: 0; right: auto; }
+}
+@media (pointer: coarse) {
+  .rail-arrow { display: none; }
+  .rail { scroll-snap-type: x proximity; }
+  .lens-card { scroll-snap-align: start; }
+}
 
 /* Conditioning planner and telemetry */
 .drawer {

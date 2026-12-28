@@ -1,6 +1,6 @@
 import { request } from "./api.js";
 import { captureCurrentFrameDataUrl } from "./camera.js";
-import { ART_ICONS, readImage } from "./presets.js";
+import { bindPresetRail, readImage, referenceUrl } from "./presets.js";
 import { $, setToast } from "./ui.js";
 
 const ROLES = {
@@ -19,7 +19,7 @@ export function showPrompt(pe) {
 }
 
 export function createEditor({ presets, currentId, apply, submit, useVlm }) {
-  let currentCat = "featured";
+  const markSelected = bindPresetRail(presets, selectPreset);
   let stackMode = false;
   let selected = [];
   let references = [];
@@ -62,13 +62,13 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
       const pill = document.createElement("span");
       pill.className = "ref-pill";
       pill.innerHTML = '<img alt=""><span></span><button title="移除">×</button>';
-      pill.querySelector("img").src = ref.image_b64;
+      pill.querySelector("img").src = referenceUrl(ref);
       pill.querySelector("span").textContent = ROLES[ref.role][0];
       pill.querySelector("button").onclick = () => {
         references.splice(index, 1);
         invalidate();
         selected = [];
-        renderRail();
+        markSelected(selected);
         renderReferences();
         updateActiveBadge();
         if (currentId()) apply("更新参考图");
@@ -81,41 +81,13 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     const el = $("activeBadge");
     if (selected.length > 0) {
       const titles = selected.map(p => `${p.badge.split(" ")[0]} ${p.title}`);
-      el.textContent = `当前特效：${titles.join(" + ")}`;
+      el.textContent = `当前预设：${titles.join(" + ")}`;
     } else if ($("instructionBox").value.trim()) {
       const t = $("instructionBox").value.trim();
       el.textContent = `自定义编辑：${t.length > 34 ? t.slice(0, 34) + "…" : t}`;
     } else {
-      el.textContent = "原画直通模式（点击下方卡片实时特效 / 换装）";
+      el.textContent = "原画模式（点击下方预设开始编辑）";
     }
-  }
-
-  function renderRail() {
-    const rail = $("presetRail");
-    rail.innerHTML = "";
-    const list = presets.filter(p => {
-      if (currentCat === "all") return true;
-      if (currentCat === "featured") return !!p.featured;
-      return p.category === currentCat;
-    });
-    list.forEach(p => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "lens-card" + (selected.includes(p) ? " act" : "");
-      card.innerHTML = `
-        <div class="lens-cover" style="background:${p.gradient || "none"}">
-          ${p.thumb ? `<img loading="lazy" alt="${p.title}">` : ART_ICONS[p.icon]}
-          <span class="lens-badge">${p.badge || ""}</span>
-        </div>
-        <div class="lens-meta">
-          <div class="lens-title">${p.title}</div>
-          <div class="lens-sub">${p.subtitle || ""}</div>
-        </div>
-      `;
-      if (p.thumb) card.querySelector("img").src = p.refs[0].image_b64;
-      card.onclick = () => selectPreset(p);
-      rail.appendChild(card);
-    });
   }
 
   function selectPreset(preset) {
@@ -129,8 +101,8 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     invalidate();
     selected = next;
     references = refs;
-    compiledPrompt = selected.length === 1 ? selected[0].compiled_prompt : "";
-    const english = selected.length > 1 || !useVlm;
+    if (selected.length === 1) compiledPrompt = selected[0].compiled_prompt || "";
+    const english = !compiledPrompt || !useVlm;
     $("instructionBox").value = selected.map(p => english ? p.instruction_en : p.instruction).join(" ");
     $("soundHint").value = selected.map(p => p.sound_hint).filter(Boolean).join(" ");
     const music = selected.map(p => p.music_hint).filter(value => value && value !== "N/A");
@@ -139,10 +111,10 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     $("peVisual").textContent = compiledPrompt || $("instructionBox").value;
     $("peSound").textContent = $("soundHint").value || "N/A";
     renderReferences();
-    renderRail();
+    markSelected(selected);
     updateActiveBadge();
     if (currentId()) apply(preset.title);
-    else setToast(`已选择「${preset.title}」(${preset.badge}) — 点击「▶ 开始」即可实时体验音视频效果`);
+    else setToast(preset.action_cue || `已选择「${preset.title}」，点击「▶ 开始」体验实时效果`);
   }
 
   $("btnReset").onclick = () => {
@@ -152,20 +124,11 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     $("instructionBox").value = $("sayInput").value = $("soundHint").value = "";
     $("musicHint").value = "N/A";
     renderReferences();
-    renderRail();
+    markSelected(selected);
     updateActiveBadge();
     if (currentId()) apply("还原原画");
     else setToast("已清空特效与参考图，当前为原画模式");
   };
-
-  $("catTabs").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-cat]");
-    if (!b) return;
-    currentCat = b.dataset.cat;
-    $("catTabs").querySelectorAll(".cat-tab").forEach(el => el.classList.toggle("on", el === b));
-    renderRail();
-    $("presetRail").scrollLeft = 0;
-  });
 
   $("editModeSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-stack]");
@@ -187,7 +150,7 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
       $("musicHint").value = "N/A";
     }
     $("instructionBox").value = stackMode && previous ? `${previous}；同时${text}` : text;
-    renderRail();
+    markSelected(selected);
     updateActiveBadge();
     submit(text.slice(0, 20));
   });
@@ -251,13 +214,6 @@ export function createEditor({ presets, currentId, apply, submit, useVlm }) {
     $("peDrawer").hidden = true;
     $("btnDrawer").classList.remove("active");
   };
-  $("btnExpandDock").onclick = () => {
-    const exp = $("dock").classList.toggle("expanded");
-    $("btnExpandDock").textContent = exp ? "▼ 收起" : "▲ 展开";
-  };
-  $("railLeft").onclick = () => $("presetRail").scrollBy({ left: -420, behavior: "smooth" });
-  $("railRight").onclick = () => $("presetRail").scrollBy({ left: 420, behavior: "smooth" });
-
   for (const id of ["instructionBox", "soundHint", "musicHint"]) {
     $(id).addEventListener("input", invalidate);
   }

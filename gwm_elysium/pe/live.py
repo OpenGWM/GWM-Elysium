@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import threading
 import time
 from collections import OrderedDict
@@ -50,62 +49,71 @@ def reference_record(ref, index):
     return {
         "id": f"<Subject {index}>",
         "type": ref.get("type") or kind,
-        "references": [f"<Picture {index}>"],
+        "references": [],
         "operation": operation,
         "source_target": locator if operation == "replacement" else None,
+        "description": ref.get("description") or "",
     }
 
 
-def reference_bindings(refs, records):
-    """Keep explicit targets fixed while the MLLM can group unbound views by identity."""
+def reference_plan(refs):
+    """Assign subjects in first-view order and keep bindings in picture order."""
+    groups = {}
     bindings = []
-    for ref, subject in zip(refs, records, strict=True):
+    for index, ref in enumerate(refs, 1):
+        group = ref.get("subject_group") or index
+        if group not in groups:
+            groups[group] = reference_record(ref, len(groups) + 1)
+        subject = groups[group]
+        picture = f"<Picture {index}>"
+        subject["references"].append(picture)
+
         target = (ref.get("source_target") or "").strip()
         if not target and not ref.get("operation"):
             continue
-        operation = subject["operation"]
-        binding = {"picture": subject["references"][0], "operation": operation}
+        operation = ref.get("operation") or subject["operation"]
+        binding = {"picture": picture, "operation": operation}
         if target:
             binding["source_target" if operation == "replacement" else "target"] = target
         bindings.append(binding)
-    return bindings
+    return list(groups.values()), bindings
 
 
-def caption(value, picture_count):
+def caption(value, pictures):
     """Keep task prefixes and numbered media labels under the compiler's control."""
     value = strip_prefixes(clean_field(value, "caption"), EDIT_SENTENCE)
     value = value.replace("<Video 1>", "the source scene")
-    if picture_count == 1:
-        value = value.replace("<Picture 1>", "the reference image")
-    # Keep multi-picture instructions unambiguous and let the verifier reject unknown indices.
-    value = re.sub(r"<Picture ([1-9][0-9]*)>", r"<Subject \1>", value)
+    for picture, subject in pictures.items():
+        value = value.replace(picture, subject)
     return clean_field(value, "caption")
 
 
 def compile_reference_edit_fast(instruction, refs, sound_hint="", music_hint=""):
     """Supply deterministic subject records to the same compiler used by the VLM."""
-    instruction = caption(instruction, len(refs))
+    subjects, bindings = reference_plan(refs)
+    pictures = {picture: subject["id"] for subject in subjects for picture in subject["references"]}
+    if len(refs) == 1:
+        pictures["<Picture 1>"] = "the reference image"
+    instruction = caption(instruction, pictures)
     if not instruction.endswith((".", "?", "!", "。", "？", "！")):
         instruction += "."
-    subjects, labels = [], []
-    for index, ref in enumerate(refs, 1):
-        record = reference_record(ref, index)
-        subjects.append(record)
-        description = caption(ref.get("description") or record["type"], len(refs)).rstrip(".")
+    labels = []
+    for record in subjects:
+        description = caption(record.pop("description") or record["type"], pictures).rstrip(".")
         labels.append(f"{description} ({record['id']})")
-    bindings = ", ".join(labels)
+    appearance = ", ".join(labels)
     request = CoreRequest(
         REFERENCE_EDIT,
         instruction,
         pictures=tuple(r.get("pil") for r in refs),
-        bindings=reference_bindings(refs, subjects),
+        bindings=bindings,
     )
     fields = {
         "subjects": subjects,
-        "summary": f"The edited scene uses {bindings}. {instruction}",
+        "summary": f"The edited scene uses {appearance}. {instruction}",
         "detailed_description": (
             f"Match the source style and lighting unless explicitly changed. [Shot 1] "
-            f"Use {bindings}. {instruction} Preserve all other details, camera movement, "
+            f"Use {appearance}. {instruction} Preserve all other details, camera movement, "
             "timing, contact and motion throughout the shot."
         ),
         "overall_soundscape": sound_hint.strip() or "N/A",
@@ -303,15 +311,13 @@ class LiveConditioningPlanner:
     def reference_edit(self, instruction, frame, refs, sound, music, scope):
         """Bind only caller-supplied visible frames. Quality mode may supply an ordered sequence."""
         frames = [frame] if isinstance(frame, Image.Image) else frame or []
-        records = [
-            {**reference_record(r, index), "description": r.get("description") or ""} for index, r in enumerate(refs, 1)
-        ]
+        records, bindings = reference_plan(refs)
         request = CoreRequest(
             REFERENCE_EDIT,
             instruction,
             pictures=tuple(ref["pil"] for ref in refs),
             video=frames[0] if frames else None,
-            bindings=reference_bindings(refs, records),
+            bindings=bindings,
         )
         context = json.dumps({"pictures": records, "sound": sound, "music": music}, ensure_ascii=False)
         text = f"Context: {context}\n{user_text(request, live=True)}"

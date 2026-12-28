@@ -40,7 +40,7 @@ def create_app(host):
     from fastapi.staticfiles import StaticFiles
     from pydantic import ValidationError
 
-    from .requests import VIDEOS, Edit, Point, Prompt, SessionRequest, asset, decode_image, is_asset
+    from .requests import PACKAGED_ASSETS, VIDEOS, Edit, Point, Prompt, SessionRequest, asset, decode_image, is_asset
     from .streaming import attach_streams
 
     args = host.args
@@ -53,10 +53,10 @@ def create_app(host):
             allow_methods=["GET", "POST"],
             allow_headers=["Content-Type"],
         )
-    web = Path(__file__).parent / "web"
+    web = PACKAGED_ASSETS.parent
     app.mount("/static", StaticFiles(directory=web), name="static")
     attach_streams(app, host.sessions)
-    demo_dir = Path(args.assets_dir).resolve() if args.assets_dir else web / "demo_assets"
+    demo_dir = Path(args.assets_dir).resolve() if args.assets_dir else PACKAGED_ASSETS
     width, height = aligned(args.width), aligned(args.height)
     decoder = "exact" if args.decode == "taeh3" and host.taeh3 is None else args.decode
 

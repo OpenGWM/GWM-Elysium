@@ -186,7 +186,7 @@ gwm-elysium live --profile 1gpu_h200 \
   --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
 ```
 
-Open [localhost:8000](http://localhost:8000). For a remote server, [forward the port over SSH](docs/live.md#start-the-interface).
+Open [localhost:8000](http://localhost:8000). For a remote server, [forward the port over SSH](docs/live.md#start-the-interface). Browse 227 presets, including 50 under **换人** (character changes), or combine up to four reference images.
 
 1. Select **打开摄像头** to start the camera.
 2. Enter *Change the background to a rainy street with reflected neon lights.* Select **生效** to apply the edit.

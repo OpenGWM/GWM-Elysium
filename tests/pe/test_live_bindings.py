@@ -129,3 +129,16 @@ def test_local_picture_slots_and_saved_prompt_must_agree():
     assert pe.compile_live_edit("", refs=refs, compiled_prompt=prompt)["compiled_prompt"] == prompt
     with pytest.raises(ValueError):
         pe.compile_live_edit("", refs=refs[:2], compiled_prompt=prompt)
+
+
+def test_stacked_edit_keeps_three_views_of_one_person_and_a_separate_outfit():
+    person = {"subject_group": "portrait", "source_target": "the presenter", "description": "a young adult"}
+    refs = [person, person, person, {"role": "clothing", "description": "a green jacket"}]
+    pe = LiveConditioningPlanner(PlannerConfig())
+    result = pe.compile_live_edit("Dress the person in <Picture 3> in the jacket from <Picture 4>.", refs=refs)
+    prompt = result["compiled_prompt"]
+    assert "<Subject 1> is the character shown in <Picture 1>, <Picture 2>, <Picture 3>." in prompt
+    assert "<Subject 2> is the object shown in <Picture 4>." in prompt
+    assert "Dress the person in <Subject 1> in the jacket from <Subject 2>." in result["summary"]
+    assert "replace the presenter in <Video 1> with <Subject 1>" in prompt
+    assert not validate_six_section_text(prompt, task=REFERENCE_EDIT, num_pictures=4)

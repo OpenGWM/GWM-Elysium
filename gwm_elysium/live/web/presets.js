@@ -1,6 +1,7 @@
 import { apiUrl, request } from "./api.js";
+import { $ } from "./ui.js";
 
-export const ART_ICONS = {
+const ART_ICONS = {
   flame: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><path d="M34 6c2 11-8 16-8 26 0 6 4 10 9 10 6 0 10-5 10-12 0-5-2-9-4-12 8 6 13 15 13 24 0 11-10 18-22 18S10 53 10 41c0-13 10-22 15-27 0 6 3 9 6 10-1-7 1-13 3-18z" fill="#fde047" stroke="#fff7ed" stroke-width="2"/><path d="M32 30c4 5 7 9 7 15 0 5-3 9-7 9s-8-4-8-9c0-6 4-10 8-15z" fill="#fb923c"/></svg>`,
   bolt: `<svg class="art-ico" viewBox="0 0 64 64" fill="none"><path d="M36 6L14 36h16l-4 22 24-31H34l2-21z" fill="#7dd3fc" stroke="#e0f2fe" stroke-width="2.5" stroke-linejoin="round"/></svg>`,
   snow: `<svg class="art-ico" viewBox="0 0 64 64" fill="none" stroke="#e0f2fe" stroke-width="3" stroke-linecap="round"><path d="M32 8v48M11 20l42 24M53 20L11 44"/><circle cx="32" cy="32" r="7" fill="rgba(186,230,253,0.4)"/></svg>`,
@@ -25,17 +26,100 @@ export function readImage(file) {
   });
 }
 
-async function loadReference({ demo_name, source_target, ...binding }) {
-  const response = await fetch(apiUrl(`/static/demo_assets/${demo_name}`));
-  if (!response.ok) throw new Error(demo_name);
-  const image_b64 = await readImage(await response.blob());
-  return { ...binding, source_target: source_target ?? "", image_b64 };
+export function referenceUrl(ref) {
+  return ref.image_b64 || apiUrl(`/static/demo_assets/${ref.demo_name}`);
 }
 
 export async function loadPresets() {
   const presets = await request("/static/demo_assets/presets.json");
-  return Promise.all(presets.map(async preset => ({
-    ...preset,
-    refs: await Promise.all(preset.refs.map(loadReference)),
-  })));
+  for (const preset of presets) {
+    for (const ref of preset.refs) ref.packaged = true;
+  }
+  return presets;
+}
+
+function presetCard(preset) {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "lens-card";
+  card.title = preset.action_cue || preset.subtitle || preset.title;
+  card.innerHTML = `
+    <div class="lens-cover"></div>
+    <div class="lens-meta">
+      <div class="lens-title"></div>
+      <div class="lens-sub"></div>
+    </div>
+  `;
+  const cover = card.querySelector(".lens-cover");
+  const [photo] = preset.refs;
+  if (photo) {
+    const image = document.createElement("img");
+    image.loading = "lazy";
+    image.alt = "";
+    image.src = referenceUrl(photo);
+    cover.append(image);
+  } else {
+    cover.style.background = preset.gradient;
+    if (preset.icon) cover.innerHTML = ART_ICONS[preset.icon];
+    else cover.textContent = preset.emoji;
+  }
+  const badge = document.createElement("span");
+  badge.className = "lens-badge";
+  badge.textContent = preset.badge;
+  cover.append(badge);
+  card.querySelector(".lens-title").textContent = preset.title;
+  card.querySelector(".lens-sub").textContent = preset.subtitle;
+  return card;
+}
+
+export function bindPresetRail(presets, selectPreset) {
+  const rail = $("presetRail");
+  const search = $("presetSearch");
+  const tabs = $("catTabs").querySelectorAll("[data-cat]");
+  const cards = new Map();
+  let category = "featured";
+
+  for (const preset of presets) {
+    const card = presetCard(preset);
+    card.onclick = () => selectPreset(preset);
+    cards.set(preset, card);
+  }
+
+  function filter() {
+    const query = search.value.trim().toLowerCase();
+    const shown = presets.filter(p => {
+      if (query) return `${p.title} ${p.subtitle}`.toLowerCase().includes(query);
+      if (category === "featured") return p.featured;
+      return category === "all" || p.category === category;
+    });
+    for (const tab of tabs) tab.classList.toggle("on", tab.dataset.cat === (query ? "all" : category));
+    rail.replaceChildren(...shown.map(p => cards.get(p)));
+    rail.scrollTo({ left: 0, top: 0, behavior: "instant" });
+    $("presetEmpty").hidden = shown.length > 0;
+  }
+
+  for (const tab of tabs) {
+    const cat = tab.dataset.cat;
+    if (cat === "person" || cat === "all") {
+      const count = cat === "all" ? presets.length : presets.filter(p => p.category === cat).length;
+      tab.append(` · ${count}`);
+    }
+    tab.onclick = () => {
+      category = cat;
+      search.value = "";
+      filter();
+    };
+  }
+  search.oninput = filter;
+  $("btnExpandDock").onclick = () => {
+    const expanded = $("dock").classList.toggle("expanded");
+    $("btnExpandDock").textContent = expanded ? "▼ 收起" : "▲ 展开";
+  };
+  $("railLeft").onclick = () => rail.scrollBy({ left: -420, behavior: "smooth" });
+  $("railRight").onclick = () => rail.scrollBy({ left: 420, behavior: "smooth" });
+  filter();
+
+  return selected => {
+    for (const [preset, card] of cards) card.setAttribute("aria-pressed", selected.includes(preset));
+  };
 }
