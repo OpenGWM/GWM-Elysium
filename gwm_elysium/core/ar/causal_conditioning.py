@@ -49,7 +49,7 @@ def suffix_prompt_tokens(tokenize, prompt, suffix):
 
 def encode_text_event(encode_text, prompt, references, global_rows, index, text, *, encoding, tokenize):
     """Encode each event independently so no event sees a future instruction."""
-    event = f"## Event {index + 1}\n{text.strip()}"
+    event = f"## Event {index + 1}\n{text}"
     if encoding == "standalone":
         embeddings, tags = encode_text(event, None)
     else:

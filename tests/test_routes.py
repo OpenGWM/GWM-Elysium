@@ -177,7 +177,7 @@ def test_video_timing_contract_checked_before_api(tmp_path, monkeypatch):
         "text_event_encoding": "suffix",
         "text_event_position_version": "interleaved-rope-v1",
     }
-    monkeypatch.setattr(pe, "compile_text", lambda *a, **kw: pytest.fail("Unexpected PE call"))
+    monkeypatch.setattr(pe, "compile_text", lambda *a, **kw: pytest.fail("Unexpected planner call"))
     events = (Cue("rain", 1000, "It rains."),)
     with pytest.raises(ValueError, match="video_only"):
         prepare(request, "clip.mp4", checkpoint=Checkpoint.read(adapter(tmp_path, **saved)), pe="api", events=events)

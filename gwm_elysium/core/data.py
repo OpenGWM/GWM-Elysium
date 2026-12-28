@@ -20,6 +20,8 @@ __all__ = ["inference_bucket", "load_sample"]
 def probe(path):
     """Read dimensions and duration without decoding audio or video."""
     with av.open(path) as container:
+        if not container.streams.video:
+            raise ValueError(f"{path}: no video stream")
         stream = container.streams.video[0]
         rate = float(stream.average_rate)
         if abs(rate - 24) > 0.5:

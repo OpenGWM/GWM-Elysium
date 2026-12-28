@@ -226,7 +226,7 @@
 .rail-arrow.r { right: -4px; }
 .dock.expanded .rail-arrow { display: none; }
 
-/* Collapsible PE & Telemetry Drawer */
+/* Conditioning planner and telemetry */
 .drawer {
   position: fixed;
   right: 16px;

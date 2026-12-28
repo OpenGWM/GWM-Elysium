@@ -1,4 +1,4 @@
-"""Turn structured replies into the prompt consumed by GWM-Elysium-v1."""
+"""Deterministic verifier for GWM-Elysium-v1 conditioning specifications."""
 
 import json
 import re
@@ -138,7 +138,7 @@ def visual_sections(request: CoreRequest, fields: dict):
 
 
 def compile_response(request: CoreRequest, fields: dict) -> tuple[str, list[str]]:
-    """Compile one model response and return actionable feedback for a retry."""
+    """Assemble the conditioning specification and return diagnostics for plan revision."""
     task, _ = request.route
     count = len(request.pictures)
     try:

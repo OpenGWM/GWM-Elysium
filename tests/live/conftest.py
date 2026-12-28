@@ -1,4 +1,4 @@
-"""Run the live API without a GPU or external prompt service."""
+"""Run the live API without a GPU or external planning service."""
 
 from importlib import import_module
 
@@ -26,7 +26,7 @@ def live_host(tmp_path, monkeypatch):
         args=args,
         active_sid=None,
         sessions=sessions,
-        pe=pe.AVPromptEnhancer(pe.PEConfig(mode="off")),
+        pe=pe.LiveConditioningPlanner(pe.PlannerConfig(mode="off")),
         sp=1,
         world_size=1,
         instance_id="test",

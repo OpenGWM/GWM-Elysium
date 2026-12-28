@@ -33,8 +33,8 @@ https://github.com/user-attachments/assets/fca3a170-6c67-404e-84af-87ab0804f604
 
 ## 🔥 News
 
-- `2026/12/28` 🚀 We're releasing the [**GWM-Elysium-v1 model checkpoints**](https://huggingface.co/OpenGWM/GWM-Elysium-v1) on Hugging Face. [Try it!](#quick-start)
-- `2026/12/27` Released the **inference and prompt rewriting code** for GWM-Elysium-v1, including the browser demo, timed edits, conversational avatars, and benchmark replay.
+- `2026/12/28` 🚀 Follow the [GWM-Elysium-v1 checkpoint release](https://huggingface.co/OpenGWM/GWM-Elysium-v1) on Hugging Face. Version 0.2.2 updates the [Standalone Conditioning Planner](docs/rewriter.md) and fixes reference selection, timed edits and file replay.
+- `2026/12/27` Released the **inference and conditioning planner code** for GWM-Elysium-v1, including the browser demo, timed edits, conversational avatars, and benchmark replay.
 - `2026/12/12` Introduced GWM-Elysium-v1 and the [interactive demo gallery](https://opengwm.github.io/GWM-Elysium-v1/#demos).
 
 <a id="architecture"></a>
@@ -42,18 +42,20 @@ https://github.com/user-attachments/assets/fca3a170-6c67-404e-84af-87ab0804f604
 
 ## ✨ Architecture
 
-![The Omni Planner organizes incoming conditions for the shared audiovisual renderer.](assets/architecture.svg)
+![The Omni Planner builds the Stateful Multimodal Reference Sequence for the Omni Streaming Renderer.](assets/architecture.svg)
 
-- **Omni Planner** keeps track of the scene and the user's instructions. For a timed edit, it uses the opening and the instructions released so far.
-- **Multimodal Reference Sequence** gives each input a role. A first frame fixes the opening composition, a reference picture guides appearance, and a source video carries the performance.
-- **Omni Streaming Renderer** generates 17 frames at a time with four denoising steps per chunk. Video and 32 kHz stereo audio share a clock. Each chunk covers about 0.71 seconds of playback at 24 fps.
+- **Omni Planner** interprets each request, tracks the scene across turns and updates the conditions affected by an edit.
+- **Stateful Multimodal Reference Sequence** $\mathcal{R}_t=(P_t,I_t,F_t,V_t,S_t)$ links the structured conditioning specification $P_t$ to the active reference pictures $I_t$, first frame $F_t$, source video $V_t$ and structural control $S_t$. A task uses only the conditions it needs.
+- **Omni Streaming Renderer** jointly denoises video and stereo audio in four steps per chunk. Each chunk spans 17 video frames at 24 fps and the corresponding interval of 32 kHz audio.
+
+For a single request, the [Standalone Conditioning Planner](docs/rewriter.md) produces $P_t$ in `model_prompt`. The remaining conditions come from the media you supply. In a conversation, the [avatar session](docs/avatar.md#handle-interruptions) also tracks which part of a response the visitor actually heard.
 
 <details>
 <summary>Four-stage training pipeline</summary>
 
 ![Four training stages leading to the four-step streaming renderer.](assets/training_pipeline.svg)
 
-This repository contains inference and prompt rewriting code. The diagram shows how the model was trained.
+This repository contains inference and conditioning planner code. The diagram shows how the model was trained.
 
 </details>
 
@@ -73,7 +75,7 @@ The paper describes seven tasks. The examples below show which inputs to supply 
 | Spatial video rendering | A viewpoint-dependent scene and optional identity reference | Requires an external 3D Gaussian splatting front end, which is outside this release. |
 | Proxy video rendering | Control video and optional first frame | `generate --task proxy_video_rendering --video proxy.mp4` |
 
-The [prompt rewriter](docs/rewriter.md#choose-a-task) distinguishes reference-guided generation from editing by the presence of a source video. A source edit without reference pictures uses a local template. Live editing and benchmark preparation share one compiler. [Conversational avatars](docs/avatar.md) use a separate dialogue and action planner.
+The [six planning paths](docs/rewriter.md#choose-a-task) separate reference-guided generation and editing according to whether a source video is supplied. Five tasks use multimodal large language model (MLLM) planning and a deterministic verifier. Live video editing without reference pictures takes a local fast path. The live editor and benchmark tools share the same planner and verification rules. [Conversational avatars](docs/avatar.md) use a dedicated dialogue and action planner.
 
 <a id="models"></a>
 
@@ -82,7 +84,7 @@ The [prompt rewriter](docs/rewriter.md#choose-a-task) distinguishes reference-gu
 | Component | Size | Availability |
 | --- | ---: | --- |
 | MiniMax-H3 Ref2VA | 144 GB | [Base model on Hugging Face](https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/12253298adb81e36757eabebb81d2ba1c0cc70cc/Ref2VA) |
-| GWM-Elysium-v1 four-step LoRA | 16.6 GB | [Checkpoint on Hugging Face](https://huggingface.co/OpenGWM/GWM-Elysium-v1) · [Configuration files](checkpoints/GWM-Elysium-v1) |
+| GWM-Elysium-v1 four-step LoRA | 16.6 GB | [Checkpoint files on Hugging Face](https://huggingface.co/OpenGWM/GWM-Elysium-v1/tree/main) · [Configuration files](checkpoints/GWM-Elysium-v1) |
 
 All local inference examples use this combination. The optional [Turbo avatar service](docs/avatar.md#use-a-turbo-service) uses a separate deployment. The technical report will be linked here when available.
 
@@ -92,7 +94,7 @@ All local inference examples use this combination. The optional [Turbo avatar se
 
 ### Install
 
-Use Python 3.11 or newer. The following commands install the prompt rewriter and timeline tools without downloading any models.
+Use Python 3.11 or newer. The following commands install the standalone conditioning planner and timeline tools without downloading any models.
 
 ```bash
 git clone https://github.com/OpenGWM/GWM-Elysium.git
@@ -116,7 +118,7 @@ The [six-second scene](examples/harness/studio.jsonl) starts with the lamp off. 
 | Switch on the desk lamp | 1.0 s | 34 (1.417 s) |
 | Move closer to the boat | 3.5 s | 85 (3.542 s) |
 
-This command prints a plan and needs no GPU, weights or API key. You can also [compile a saved model response](docs/prompts.md#try-it-offline) or [simulate an interrupted conversation](docs/harness.md#try-it-on-cpu).
+This command prints a plan and needs no GPU, weights or API key. You can also [verify a saved JSON plan](docs/prompts.md#try-it-offline) or [simulate an interrupted conversation](docs/harness.md#try-it-on-cpu).
 
 ### GPU requirements
 
@@ -142,7 +144,15 @@ export GWM_MODEL_ROOT="$PWD/weights/MiniMax-H3/Ref2VA"
 export CKPT="$PWD/checkpoints/GWM-Elysium-v1"
 ```
 
-Download the [four-step LoRA adapter](https://huggingface.co/OpenGWM/GWM-Elysium-v1) and place `lora_diffusion_pytorch_model.safetensors` alongside the two JSON files in `$CKPT`. The base model alone cannot run the examples below. Check the [adapter checksum](docs/reproduction.md#files) and validate the installation before loading the model.
+Check the [GWM-Elysium-v1 file list](https://huggingface.co/OpenGWM/GWM-Elysium-v1/tree/main) for `lora_diffusion_pytorch_model.safetensors`. If only the model card and license files are visible, the adapter is not available for download yet. The [CPU example](#quick-start) works without it.
+
+Once the file is available, download it alongside the two JSON files in `$CKPT`.
+
+```bash
+hf download OpenGWM/GWM-Elysium-v1 lora_diffusion_pytorch_model.safetensors --local-dir "$CKPT"
+```
+
+If you already have the complete adapter directory, point `CKPT` there. Verify the [adapter checksum](docs/reproduction.md#files) and check both model directories before rendering.
 
 ```bash
 gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
@@ -152,7 +162,7 @@ gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
 
 ## 🎮 Run the Streaming Demo
 
-Launch the server from the repository root. The default live prompt mode runs locally.
+Launch the server from the repository root. The default planner runs locally.
 
 ```bash
 gwm-elysium live --profile 1gpu_h200 \
@@ -202,7 +212,7 @@ gwm-elysium generate --task text_to_av --checkpoint "$CKPT" \
   --duration-ms 6000 --width 832 --height 480 --output outputs/boat.mp4
 ```
 
-By default `generate` uses your text directly. To rewrite the opening, [configure Gemini 3.8 Flash](docs/rewriter.md#configure-gemini) and add `--pe gemini`. Add `--event-pe rewrite` to rewrite each new instruction using only the opening and previously released instructions.
+By default `generate` passes the text directly to the renderer. To plan the initial instruction $P^0$, [configure Gemini 3.8 Flash](docs/rewriter.md#configure-gemini) and add `--pe gemini`. With `--event-pe rewrite`, the planner prepares each event instruction $P^e$ using the opening, previously released instructions and the current edit. The renderer encodes each event separately as a suffix to the opening.
 
 <a id="reference"></a>
 
@@ -213,8 +223,8 @@ By default `generate` uses your text directly. To rewrite the opening, [configur
 | [Reproducing a sample](docs/reproduction.md) | Weight layout, checksums, frame counts and reference settings |
 | [Live editing](docs/live.md) | Hardware profiles, camera input, the HTTP API and latency measurement |
 | [File editing](docs/quality.md) | Ordered references, MP4 export and exact prompt replay |
-| [Prompt rewriting](docs/rewriter.md) | Six compilation paths, local templates, Gemini and Qwen |
-| [Timed edits](docs/prompts.md#compare-event-rewrites) | Compare raw and rewritten edits while holding the opening fixed |
+| [Standalone Conditioning Planner](docs/rewriter.md) | MLLM planning, local fast path, verification and repair |
+| [Timed edits](docs/prompts.md#compare-event-rewrites) | Compare raw and planned event instructions while holding the opening fixed |
 | [Conversational avatars](docs/avatar.md) | Scripted speech, listening, dialogue and interrupted turns |
 | [Interaction harness](docs/harness.md) | StreamEval inputs, event timing and JSONL replay |
 

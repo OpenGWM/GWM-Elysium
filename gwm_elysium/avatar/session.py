@@ -6,7 +6,7 @@ from pathlib import Path
 from gwm_elysium.core.checkpoint import Checkpoint
 from gwm_elysium.harness import Dialogue, Reference, Timeline
 from gwm_elysium.pe.api_client import Settings
-from gwm_elysium.sampling import SamplingOptions
+from gwm_elysium.sampling import SamplingOptions, check_output
 
 from .pe import Performance, Persona, compile_prompt, plan_reply
 
@@ -45,6 +45,7 @@ class LocalRenderer:
     def __call__(self, clip: Clip) -> Path:
         from gwm_elysium.sampling.requests import Request
 
+        check_output(clip.output, (clip.portrait, clip.first_frame))
         record = clip.request(self.sampler.checkpoint.chunk)
         job = Request.prepare(record, None, clip.output, self.sampler)
         self.sampler.sample_one(job)

@@ -131,7 +131,9 @@ class Timeline:
         events = []
         for segment in segments:
             if segment.chunk == 0:
-                opening += "\n" + segment.prompt
+                from ..pe.captions import extend_opening
+
+                opening = extend_opening(opening, segment.prompt)
                 refs = segment.references
                 continue
             if segment.references != refs:

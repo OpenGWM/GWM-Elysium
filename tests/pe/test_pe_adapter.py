@@ -1,4 +1,4 @@
-"""Exercise the rewriter-to-sampler boundary without external services or weights."""
+"""Exercise the planner-to-renderer boundary without external services or weights."""
 
 from pathlib import Path
 

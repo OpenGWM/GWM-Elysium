@@ -40,7 +40,7 @@ The native loader reads both noise shifts from `model_index.json`. A converted D
 
 ## Reproduce the Text-to-AV example
 
-This example sends the supplied text directly to the sampler. It needs no prompt service. Ref2VA uses its own Qwen3-VL encoder for conditioning even when [Gemini](rewriter.md#configure-gemini) rewrites a user's instruction. Rewriting changes the model input, so the resulting clip can differ from the reference below.
+This example sends the supplied text directly to the sampler. It needs no planning endpoint. Ref2VA uses its own Qwen3-VL encoder for conditioning even when [Gemini](rewriter.md#configure-gemini) plans the initial conditions. Planning changes the model input, so the resulting clip can differ from the reference below.
 
 Install the GWM-Elysium-v1 inference package and set `CKPT` to this adapter directory. Run the following from any writable directory. A single H200 was used per clip. For local file checks without CUDA, add `--files-only` to `check`.
 
@@ -80,7 +80,7 @@ The installation recipe uses stable PyTorch 2.8.0 and torchvision 0.23.0 wheels.
 
 ## Reproduce a timed clip
 
-The released adapter accepts [offline timed edits](../README.md#timed-prompts). Save the exact opening text, event text, timestamps, alignment mode and seed. The [paired example](prompts.md#compare-event-rewrites) saves ready-to-render JSONL files, so subsequent runs do not call a rewriter.
+The released adapter accepts [offline timed edits](../README.md#timed-prompts). Save the exact opening text, event text, timestamps, alignment mode and seed. The [paired example](prompts.md#compare-event-rewrites) saves ready-to-render JSONL files, so subsequent runs do not call the planner.
 
 For a prerecorded 180-second timeline at 1344 × 768, use `--alignment nearest` and `--max-packed-tokens 16000000` with `generate`. The corresponding Python options are `alignment="nearest"` and `max_packed_tokens=16000000`. A request from `prepare` with `duration_ms=180000` and nearest alignment sets `sample_frames=4340` and `output_frames=4320`. To replay a saved JSONL request, pass `--request-canvas --max-packed-tokens 16000000` to `sample`. GPU memory requirements still depend on the resolution, duration and inputs. Start with the [six-second example](../README.md#timed-prompts).
 

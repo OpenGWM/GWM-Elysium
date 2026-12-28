@@ -1,4 +1,4 @@
-"""Rewrite one GWM-Elysium prompt from a user instruction and optional local media."""
+"""Run the GWM-Elysium-v1 Standalone Conditioning Planner."""
 
 import argparse
 import json
@@ -18,7 +18,11 @@ def run_core_request(
     dry_run=False,
     max_attempts=5,
 ):
-    """Compile an edit locally or prepare the media once for the chat request."""
+    """Plan the structured conditioning specification P_t for one request.
+
+    Live video editing uses the local fast path. Other tasks use MLLM planning
+    and a deterministic verifier. A dry run checks inputs without calling a model.
+    """
     task, mode = request.route
     meta = {"compiler_version": CORE_VERSION, "attempts": 0, "request_ids": []}
     text = None
@@ -58,7 +62,10 @@ def rewrite_prompt(
     dry_run=False,
     max_attempts=5,
 ) -> dict:
-    """Rewrite a prompt using local media. A dry run validates inputs and returns model_prompt=None."""
+    """Return P_t in model_prompt, or None for a dry run.
+
+    Pass the specification to the renderer unchanged with the same ordered media.
+    """
     if isinstance(pictures, (str, Path)):
         pictures = (pictures,)
     try:
@@ -83,7 +90,7 @@ def rewrite_prompt(
 
 
 def task_parser(command: str, description: str) -> argparse.ArgumentParser:
-    """Use the same paper task names and reference order for generation and PE."""
+    """Share task names and reference order between planning and rendering."""
     tasks = "\n".join(f"  {task:30} {spec.display_name}" for task, spec in TASKS.items())
     aliases = fill(", ".join(sorted(TASK_ROUTES.keys() - TASKS.keys())), width=78, subsequent_indent="  ")
     parser = argparse.ArgumentParser(
@@ -108,10 +115,18 @@ def task_parser(command: str, description: str) -> argparse.ArgumentParser:
 
 
 def main(argv=None):
-    parser = task_parser("rewrite", "Rewrite a prompt. Live video editing inserts the instruction verbatim offline.")
+    parser = task_parser(
+        "rewrite",
+        "GWM-Elysium-v1 Standalone Conditioning Planner\n\n"
+        "Live video editing takes a deterministic local fast path without an API call.\n"
+        "Use English when possible. The instruction is inserted verbatim.\n"
+        "The other five tasks use MLLM planning to produce a six-section conditioning specification.",
+    )
     parser.add_argument("--video", action="append", metavar="FILE", help="One source or proxy control video")
     parser.add_argument("--num-frames", type=int, default=6, help="Frames per video API request (minimum 2)")
-    parser.add_argument("--dry-run", action="store_true", help="Validate inputs without model calls")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Validate inputs without a model call or an output specification"
+    )
     args = parser.parse_args(argv)
     if args.video:
         if len(args.video) != 1:

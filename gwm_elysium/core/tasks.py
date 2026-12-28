@@ -44,20 +44,23 @@ def _path(root, value):
     return str((root / value).resolve())
 
 
-def _images(record, task, root):
+def image_paths(value) -> list[str]:
     """Accept one path or an ordered list, including a JSON-encoded list."""
-    value = record.get("src_image_path")
     if isinstance(value, str) and value.lstrip().startswith("["):
         value = json.loads(value)
     match value:
         case None:
-            paths = []
+            return []
         case str():
-            paths = [value.strip()]
+            return [value.strip()]
         case list():
-            paths = value
+            return value
         case _:
             raise ValueError("src_image_path expects a path or an ordered list")
+
+
+def _images(record, task, root):
+    paths = image_paths(record.get("src_image_path"))
     task.conditions.check_pictures(len(paths))
     if "first_frame" in record:
         expected = bool(paths) if task.motion_control else True
@@ -80,7 +83,7 @@ def _timeline(record, task, root):
     prompts = clips[1::2]
     if not all(isinstance(text, str) and text.strip() for text in prompts):
         raise ValueError("Each clip transition needs a nonempty prompt")
-    return tuple(_path(root, p) for p in clips[::2]), tuple(text.strip() for text in prompts)
+    return tuple(_path(root, p) for p in clips[::2]), tuple(prompts)
 
 
 def _video(root, value, clips):

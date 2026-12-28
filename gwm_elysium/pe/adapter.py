@@ -12,7 +12,7 @@ from gwm_elysium.pe.task_specs import FIRST_FRAME, LIVE_EDIT, SAMPLER_TASKS, TEX
 
 
 def bind_inputs(request: CoreRequest) -> dict:
-    """Resolve aliases and ordered media once for PE and sampling."""
+    """Resolve aliases and ordered media once for the planner and renderer."""
     request.check()
     task_id = SAMPLER_TASKS[request.route]
     task = TASKS[task_id]
@@ -48,7 +48,7 @@ def compile_text(request: CoreRequest, opening: str, *, fields=None, settings=No
 
 
 def rewrite_updates(opening, updates, segments, audio_mode, settings):
-    """Rewrite only released instructions. Keep exact speech and playback controls intact."""
+    """Plan only released events. Preserve exact speech and playback controls."""
     history = []
     for update, segment in zip(updates, segments, strict=True):
         raw = update["prompt"]

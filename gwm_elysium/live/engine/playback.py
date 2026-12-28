@@ -151,6 +151,9 @@ def render(host, sess, meta, prep_q, dec_q, distributed):
         ready_ev = torch.cuda.current_stream(host.dev).record_event()
         if not put(dec_q, (payload, aud_rows, ready_ev, cmeta), sess.cancel_ev):
             break
+        if sess.source_mode == "sample":
+            # Prefetch may already hold future chunks. Expose only the last committed source frame.
+            sess.latest_in_frame = frames[-1].copy()
         global_chunk += 1
         dit_chunk += 1
 

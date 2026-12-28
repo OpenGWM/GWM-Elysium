@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -31,6 +32,20 @@ class SamplingOptions:
     max_reference_tokens: int | None = None
     encode_batch: int = 8
     schedule: str = "grouped"
+
+
+def output_paths(output: str | Path) -> tuple[Path, Path, Path]:
+    """Files the sampler can publish, replace or remove for a single output."""
+    path = Path(output)
+    return path, path.with_suffix(path.suffix + ".json"), path.with_suffix(path.suffix + ".err")
+
+
+def check_output(output: str | Path, inputs: Iterable[str | Path]) -> None:
+    """Protect source files, including aliases through symbolic links."""
+    destinations = {path.resolve() for path in output_paths(output)}
+    for source in inputs:
+        if Path(source).resolve() in destinations:
+            raise ValueError(f"Output would overwrite input: {source}")
 
 
 def run(checkpoint: Checkpoint, options: SamplingOptions, *, record=None, requests=None) -> int:

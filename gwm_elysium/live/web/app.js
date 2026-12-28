@@ -71,7 +71,7 @@ async function startStream(forceMode) {
     await pendingStop;
     if (!current()) return;
     const [width, height] = $("resSelect").value.split("x").map(Number);
-    setLoader(true, "正在编译音视频提示词并启动首块推理…");
+    setLoader(true, "正在规划音视频条件并启动首块推理…");
     const opening = editor.prompt(
       "Keep the original scene, person, clothing, and lighting unchanged with natural quiet room ambience."
     );
@@ -104,11 +104,11 @@ async function startStream(forceMode) {
       ? "计划切换帧（从 0 计）为 " + frames.join("、")
       : "本次会话没有定时编辑。";
     showPrompt(pe);
-    const enhance = () => {
+    const planOpening = () => {
       if (current() && !session.sequence) applyEdit("开场提示词", opening);
     };
     session.stopPlayer = attachMsePlayer(sid, {
-      onReady: pe?.deferred ? enhance : null,
+      onReady: pe?.deferred ? planOpening : null,
       onDrain: () => { session.stopUplink?.(); stopWebcam(); },
       onStop: stop,
     });
@@ -127,7 +127,7 @@ async function applyEdit(label, opening = null) {
   if (!currentId()) return;
   const session = active;
   const seq = ++session.sequence;
-  setToast(opening ? "正在后台增强开场提示词…" : `正在热切换「${label}」（画面 + 32 kHz 立体声）...`);
+  setToast(opening ? "正在后台规划开场条件…" : `正在热切换「${label}」（画面 + 32 kHz 立体声）...`);
   try {
     const data = opening ? { ...opening, refs: undefined, opening_pe: true } : {
       ...editor.prompt(
@@ -143,8 +143,8 @@ async function applyEdit(label, opening = null) {
     setToast(`已提交「${label}」，将在下一段画面生效。`);
   } catch (error) {
     if (active === session && seq === session.sequence) {
-      if (opening) $("mPe").textContent = "增强失败 · 模板";
-      setToast((opening ? "开场提示词增强失败，继续使用模板。" : "热切换失败。") + error.message);
+      if (opening) $("mPe").textContent = "规划失败 · 本地草案";
+      setToast((opening ? "开场条件规划失败，继续使用本地草案。" : "热切换失败。") + error.message);
     }
   }
 }
@@ -253,7 +253,7 @@ async function boot() {
     $("mPe").textContent = health.pe_mode || "-";
     $("deferPeOption").hidden = cfg.require_pe || !cfg.pe_vlm_available;
     if (cfg.require_pe) {
-      cueHint = "此服务要求完整 PE。请通过 API 提交已编译的定时提示词。";
+      cueHint = "当前设置要求预先完成条件规划。请通过 API 提交每个定时事件的条件描述。";
       $("cueStatus").textContent = cueHint;
       $("timedCues").readOnly = true;
     }

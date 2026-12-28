@@ -1,4 +1,4 @@
-"""Bind ordered media to the shared tasks and build each model request."""
+"""Bind ordered media and build task-specific MLLM planning requests."""
 
 import json
 from dataclasses import dataclass, field

@@ -80,8 +80,8 @@ def test_stereo_fifo_across_chunk_boundaries_and_hard_cut():
 
 def test_offline_live_prompt_preserves_bindings_and_explicit_sound():
     pe = import_module("gwm_elysium.pe.live")
-    enhancer = pe.AVPromptEnhancer(pe.PEConfig(mode="off"))
-    result = enhancer.compile_live_edit(
+    planner = pe.LiveConditioningPlanner(pe.PlannerConfig(mode="off"))
+    result = planner.compile_live_edit(
         "Replace the jacket and the backdrop.",
         refs=[{"role": "clothing"}, {"role": "background"}],
         sound_hint="Quiet room.",
@@ -101,7 +101,7 @@ def test_offline_live_prompt_preserves_bindings_and_explicit_sound():
     assert "<Subject 2> is the environment shown in <Picture 2>" in fields["subject_definitions"]
     assert fields["overall_soundscape"] == "Quiet room."
     assert fields["non_diegetic_music"] == "N/A"
-    assert enhancer.compile_live_edit("", refs=[{}, {}], compiled_prompt=prompt)["compiled_prompt"] == prompt
+    assert planner.compile_live_edit("", refs=[{}, {}], compiled_prompt=prompt)["compiled_prompt"] == prompt
 
 
 def test_camera_can_defer_opening_pe_without_overwriting_an_edit(live_host, tmp_path, monkeypatch):
@@ -207,6 +207,11 @@ def test_demo_videos_and_reference_images_have_separate_access(tmp_path, live_ho
                 assert (await client.get(f"/demo_assets/{name}")).status_code == 404
             sample = {"source_mode": "sample", "sample_name": "link.mp4"}
             assert (await client.post("/api/session", json=sample)).status_code == 404
+            live_host.args.allow_save_dir = str(tmp_path)
+            (tmp_path / "input.mp4").write_bytes(b"original")
+            same_file = {"source_mode": "sample", "sample_name": "input.mp4", "save_mp4_name": "input.mp4"}
+            assert (await client.post("/api/session", json=same_file)).status_code == 422
+            assert not live_host.sessions
             for name in ("notes.txt", "street.MP4"):
                 refs = [{"demo_name": name}]
                 assert (await client.post("/api/pe/compile", json={"refs": refs})).status_code == 404

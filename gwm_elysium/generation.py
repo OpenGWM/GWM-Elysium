@@ -31,14 +31,18 @@ def prepare(
     from .pe.captions import is_compiled_prompt
 
     if pe not in ("off", "gemini", "qwen4", "api") or (pe != "off" and fields is not None):
-        raise ValueError("Use a plain prompt, local reply fields or API enhancement")
+        raise ValueError("Choose raw text, a saved JSON plan or an MLLM planner")
     if event_pe not in ("raw", "rewrite") or (event_pe == "rewrite" and (pe == "off" or not events)):
-        raise ValueError("Use raw event text or enable a PE backend and supply timed edits for rewriting")
+        raise ValueError("Event planning requires a planner backend and timed edits")
     if any(cue.references is not None for cue in events):
         raise ValueError("A single clip keeps the same input media. Plan changing reference snapshots separately.")
     if not str(output).strip():
         raise ValueError("Expected a nonempty output path")
     record = bind_inputs(request)
+    sources = list(request.pictures)
+    if request.video is not None:
+        sources.append(request.video)
+    sampling.check_output(output, sources)
     timeline = Timeline(record["task_id"], duration_ms, request.original, events, alignment=alignment)
     chunk = checkpoint.chunk if checkpoint else 5
     plan, _ = timeline.plan(width=width, height=height, chunk_latents=chunk)

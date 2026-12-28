@@ -117,7 +117,7 @@ class Prompt(Frame):
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except RuntimeError as exc:
-            raise HTTPException(502, "Prompt enhancement failed. Check the PE service.") from exc
+            raise HTTPException(502, "Conditioning planning failed. Check the planner endpoint.") from exc
 
 
 class Edit(Prompt):

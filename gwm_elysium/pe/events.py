@@ -1,4 +1,4 @@
-"""Rewrite a released control or update the scene with one appearance reference."""
+"""Plan a timed update using the released scene and an optional appearance reference."""
 
 import json
 import re

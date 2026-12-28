@@ -34,7 +34,7 @@ def request_events(record, task):
             seconds = float(seconds)
         if type(seconds) not in (int, float) or not isfinite(seconds) or seconds < 0:
             raise ValueError("Event time must be a finite nonnegative number")
-        result.append((seconds, event["prompt"].strip()))
+        result.append((seconds, event["prompt"]))
     if any(a[0] > b[0] for a, b in pairwise(result)):
         raise ValueError("events must be listed in increasing at_seconds")
     return result

@@ -13,7 +13,7 @@ The renderer uses the native VAE, removes padding from the last chunk and writes
 
 ## Supply references
 
-Without references, the source edit is compiled locally. With references, `--pe auto` selects the configured PE API if `PE_BASE_URL` or `--pe-api-base` is set. Otherwise it uses local assembly. To keep all inputs local, choose `--pe fast`. For model analysis, [configure the endpoint](rewriter.md#configure-gemini) or select a [local model](live.md). Invalid model responses stop a quality run.
+Without references, the source edit is compiled locally. With references, `--pe auto` selects the configured planning endpoint if `PE_BASE_URL` or `--pe-api-base` is set. Otherwise it uses local assembly. To keep all inputs local, choose `--pe fast`. For model analysis, [configure the endpoint](rewriter.md#configure-gemini) or select a [local model](live.md). Invalid model responses stop a quality run.
 
 ```bash
 gwm-elysium live --mode quality --gpus 8 --width 832 --height 480 \
@@ -23,7 +23,7 @@ gwm-elysium live --mode quality --gpus 8 --width 832 --height 480 \
   --instruction "Replace the jacket. Keep the rider and camera motion unchanged."
 ```
 
-Repeat `--ref` up to four times in picture order. Each argument accepts a path followed by an optional role, target and description separated by colons. A remote vision model receives the first source frame, the instruction and the reference pictures. For offline benchmark PE with sampled frames, use [the shared rewriter](rewriter.md).
+Repeat `--ref` up to four times in picture order. Each argument accepts a path followed by an optional role, target and description separated by colons. A remote vision model receives the first source frame, the instruction and the reference pictures. For benchmark planning with sampled frames, use the [Standalone Conditioning Planner](rewriter.md).
 
 ## Inspect and replay
 
@@ -38,4 +38,4 @@ assert receipt["input_frames"] == receipt["output_frames"]
 Path("prompt.txt").write_text(receipt["compiled_prompt"], encoding="utf-8")
 ```
 
-Replace `--instruction` with `--compiled-prompt prompt.txt` and choose a new output path. Keep any `--ref` arguments in the same order. The rewriter validates the saved prompt and skips model calls. See [timed edits](../README.md#timed-prompts) to schedule changes in an offline generation.
+Replace `--instruction` with `--compiled-prompt prompt.txt` and choose a new output path. Keep any `--ref` arguments in the same order. The deterministic verifier checks the saved specification without a model call. See [timed edits](../README.md#timed-prompts) to schedule changes in an offline generation.

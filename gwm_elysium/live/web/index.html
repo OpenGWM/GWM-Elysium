@@ -148,7 +148,7 @@
       <input type="file" id="refFile" accept="image/*" hidden>
     </div>
 
-    <button class="btn" id="btnDrawer" title="展开 AV Prompt 详情、音效微调与实时延迟监控">Prompt / 监控</button>
+    <button class="btn" id="btnDrawer" title="查看条件规划、调整音效与监控实时延迟">条件 / 监控</button>
     <button class="btn" id="btnExpandDock" title="展开多排案例墙">▲ 展开</button>
   </div>
 
@@ -159,10 +159,10 @@
   </div>
 </section>
 
-<!-- ── Collapsible Prompt Enhancer & Telemetry Drawer ── -->
+<!-- ── Conditioning Planner and Telemetry ── -->
 <aside class="drawer" id="peDrawer" hidden>
   <div class="drawer-head">
-    <span>AV Prompt Studio &amp; 实时延迟监控</span>
+    <span>条件规划与实时延迟监控</span>
     <div class="drawer-tools">
       <button class="btn" id="btnRefresh" disabled>刷新上下文</button>
       <button class="btn" id="btnCloseDrawer">✕</button>
@@ -176,7 +176,7 @@
 
   <div id="deferPeOption" hidden>
     <label><input type="checkbox" id="deferPe"> 摄像头快速启动</label>
-    使用参考图时先套用本地模板，首帧显示后再增强提示词。定时编辑和预编译提示词不受影响。
+    使用参考图时先在本地生成草案，首帧显示后再由多模态模型规划。定时编辑和已保存的条件描述不受影响。
   </div>
 
   <details>
@@ -198,13 +198,13 @@
   </div>
 
   <div class="drawer-actions">
-    <button class="btn" id="btnPePreview">预览 AV PE 提示词</button>
+    <button class="btn" id="btnPePreview">预览条件描述</button>
     <button class="btn teal" id="btnApplyDrawer">应用并热切换</button>
   </div>
 
   <div class="pe-box">
-    <div class="sec-t">模型提示词</div>
-    <div id="peVisual">无参考图时直接使用编辑模板。上传参考图后可检查完整的六段式提示词。</div>
+    <div class="sec-t">结构化条件描述</div>
+    <div id="peVisual">无参考图时直接使用编辑模板。上传参考图后可检查完整的六段式条件描述。</div>
     <div class="sec-t">声音描述</div>
     <div id="peSound">-</div>
   </div>
@@ -217,7 +217,7 @@
     <div class="tel-card"><div class="k">Vid Dec</div><div class="v" id="mVdec">-</div></div>
     <div class="tel-card"><div class="k">Aud Dec</div><div class="v" id="mAdec">-</div></div>
     <div class="tel-card"><div class="k">Chunks</div><div class="v" id="mChunks">0</div></div>
-    <div class="tel-card"><div class="k">PE Mode</div><div class="v" id="mPe">-</div></div>
+    <div class="tel-card"><div class="k">规划模式</div><div class="v" id="mPe">-</div></div>
   </div>
 </aside>
 

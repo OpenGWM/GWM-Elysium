@@ -1,4 +1,4 @@
-"""The offline rewriter and camera use the same API profile and transport."""
+"""The standalone planner and live editor use the same API profile and transport."""
 
 import io
 import json
@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from gwm_elysium.pe import CoreRequest, Settings, api_client, run_core_request
-from gwm_elysium.pe.live import AVPromptEnhancer, PEConfig
+from gwm_elysium.pe.live import LiveConditioningPlanner, PlannerConfig
 from gwm_elysium.pe.task_specs import REFERENCE_EDIT
 
 from .prompt_cases import AUDIO, GEN, SUMMARY, example
@@ -42,7 +42,7 @@ def test_gemini_opening_and_five_updates_use_only_released_text(monkeypatch):
 
     monkeypatch.setenv("PE_BASE_URL", "https://example.invalid/v1")
     monkeypatch.setenv("PE_API_KEY", "fixture")
-    assert Settings.load().model == AVPromptEnhancer(PEConfig(mode="gemini")).model == "gemini-3.8-flash"
+    assert Settings.load().model == LiveConditioningPlanner(PlannerConfig(mode="gemini")).model == "gemini-3.8-flash"
     scene = CoreRequest("text_to_av", "A boat at a pier. Water laps against the hull.")
     cues = tuple(Cue(f"P{i}", i * 30000, f"Turn toward buoy number {i}.") for i in range(1, 6))
     opening = {
@@ -107,7 +107,7 @@ def test_shared_transport_and_system_instructions(tmp_path, monkeypatch):
     monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
     rewrite = run_core_request(CoreRequest("t2v", SUMMARY), max_attempts=1)
     assert SUMMARY in rewrite["model_prompt"]
-    camera = AVPromptEnhancer(PEConfig(mode="api", timeout_s=9))
+    camera = LiveConditioningPlanner(PlannerConfig(mode="api", timeout_s=9))
     image = Image.new("RGB", (32, 32))
     result = camera.compile_live_edit(SUMMARY, image, [{"pil": image}])
     assert result["effective_backend"] == "api"
@@ -141,16 +141,36 @@ def test_endpoint_override_does_not_inherit_a_different_servers_key(tmp_path, mo
     assert Settings.for_live(base_url="https://legacy.invalid/v1/").api_key == ""
     send = Mock(return_value=answer(REFERENCE_REPLY))
     monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
-    client = AVPromptEnhancer(PEConfig(mode="api", api_base="http://localhost:8000/v1", api_model="local-vlm"))
+    client = LiveConditioningPlanner(
+        PlannerConfig(mode="api", api_base="http://localhost:8000/v1", api_model="local-vlm")
+    )
     result = client.compile_live_edit("Replace the ball.", refs=[{"pil": Image.new("RGB", (32, 32))}])
     assert result["effective_backend"] == "api"
     assert send.call_args.args[0].get_header("Authorization") is None
 
 
 def test_browser_can_use_source_only_edits_before_an_api_is_configured():
-    pe = AVPromptEnhancer(PEConfig(mode="api"))
+    pe = LiveConditioningPlanner(PlannerConfig(mode="api"))
     assert pe.model is None
     assert pe.compile_live_edit("Make it colder.", strict=True)["effective_backend"] == "template"
+
+
+def test_reference_target_survives_model_revision(monkeypatch):
+    planner = LiveConditioningPlanner(PlannerConfig(mode="api", api_base="https://example.invalid/v1"))
+    refs = [{"pil": Image.new("RGB", (32, 32)), "source_target": "the left jacket"}]
+    subject = REFERENCE_REPLY["subjects"][0]
+
+    def replacement(target):
+        return answer(
+            {**REFERENCE_REPLY, "subjects": [{**subject, "operation": "replacement", "source_target": target}]}
+        )
+
+    send = Mock(side_effect=[replacement("the right hat"), replacement("the left jacket")])
+    monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
+    result = planner.compile_live_edit("Change the jacket.", refs=refs, strict=True)
+    assert send.call_count == 2
+    assert "replace the left jacket in <Video 1>" in result["compiled_prompt"]
+    assert "the right hat" not in result["compiled_prompt"]
 
 
 def test_quality_rejects_refusals_and_live_retries_after_safe_fallback(monkeypatch):
@@ -159,7 +179,7 @@ def test_quality_rejects_refusals_and_live_retries_after_safe_fallback(monkeypat
     payload = {"choices": [{"message": {"refusal": "test-credential", "content": "declined"}}]}
     send = Mock(side_effect=[io.BytesIO(json.dumps(payload).encode()) for _ in range(2)] + [answer(REFERENCE_REPLY)])
     monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
-    client = AVPromptEnhancer(PEConfig(mode="api"))
+    client = LiveConditioningPlanner(PlannerConfig(mode="api"))
     refs = [{"pil": Image.new("RGB", (32, 32))}]
     with pytest.raises(RuntimeError):
         client.compile_live_edit("Replace the ball.", refs=refs, strict=True)
@@ -180,7 +200,7 @@ def test_qwen4_live_and_offline_share_the_non_thinking_endpoint(monkeypatch):
     monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
     record = prepare(CoreRequest("t2v", SUMMARY), "out.mp4", pe="qwen4")
     assert SUMMARY in record["text"]
-    camera = AVPromptEnhancer(PEConfig(mode="qwen4"))
+    camera = LiveConditioningPlanner(PlannerConfig(mode="qwen4"))
     frame = Image.new("RGB", (48, 32))
     refs = [{"pil": frame}]
     live = camera.compile_live_edit(SUMMARY, frame, refs)
@@ -219,8 +239,8 @@ def test_shared_qwen_holds_encoder_locks_and_receives_frames_before_references()
     model = Mock()
     model.parameters.return_value = iter([torch.zeros(1)])
     model.generate.return_value = torch.tensor([[1, 2, 3, 4]])
-    pe = AVPromptEnhancer(
-        PEConfig(mode="shared"),
+    pe = LiveConditioningPlanner(
+        PlannerConfig(mode="shared"),
         shared_model=model,
         shared_processor=processor,
         outer_lock=gpu_lock,

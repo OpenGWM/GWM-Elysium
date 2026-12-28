@@ -13,7 +13,7 @@ import torch
 import torch.nn.functional as F
 from PIL import Image
 
-from gwm_elysium.pe.live import AVPromptEnhancer, PEConfig
+from gwm_elysium.pe.live import LiveConditioningPlanner, PlannerConfig
 
 from .audio_stream import (
     CHUNK_PIXEL_FRAMES,
@@ -124,8 +124,8 @@ class LiveEncoder:
         elif not self.offload_vlm:
             place_feature_only_qwen(self.qwen, self.qdev)
 
-        self.pe = AVPromptEnhancer(
-            PEConfig(
+        self.pe = LiveConditioningPlanner(
+            PlannerConfig(
                 mode=pe_mode,
                 api_base=args.pe_api_base,
                 api_key=args.pe_api_key,
@@ -154,7 +154,7 @@ class LiveEncoder:
 
     @contextmanager
     def full_qwen(self):
-        """Expose all layers only while PE holds the conditioner lock."""
+        """Expose all layers only while the planner holds the conditioner lock."""
         model = self.qwen.model.language_model
         features = model.layers
         model.layers = self.full_layers

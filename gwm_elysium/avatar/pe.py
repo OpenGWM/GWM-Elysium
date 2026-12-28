@@ -1,4 +1,4 @@
-"""Dialogue planning and prompt enhancement for a single on-camera speaker."""
+"""Dialogue and action planning for a conversational avatar."""
 
 import json
 from dataclasses import dataclass, replace

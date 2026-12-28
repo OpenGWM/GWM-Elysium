@@ -1,4 +1,4 @@
-# Prompt compilation and media bindings
+# Conditioning specifications and media bindings
 
 The [generation command](../README.md#run-a-sample) accepts a plain instruction, a structured reply saved locally or an API response. All three routes bind the same input files in order. For single clips, no manifest is needed.
 
@@ -38,7 +38,7 @@ gwm-elysium generate --task text_to_av --prompt "A pear drops into a glass bowl 
 
 ## Use a language model
 
-[Configure Gemini 3.8 Flash](rewriter.md#configure-gemini) to enhance the opening instruction. The rewriter sends the instruction, reference images and sampled video frames to the service. Only send material you can share with the endpoint. Future cues remain separate.
+[Configure Gemini 3.8 Flash](rewriter.md#configure-gemini) to plan the opening. The planner sends the instruction, reference images and sampled video frames to the service. Only send material you can share with the endpoint. Future cues remain separate.
 
 ```bash
 gwm-elysium generate --checkpoint "$CKPT" --pe gemini --task reference_guided_editing \
@@ -46,11 +46,13 @@ gwm-elysium generate --checkpoint "$CKPT" --pe gemini --task reference_guided_ed
   --prompt "Replace the cyclist's jacket with the jacket in the reference."
 ```
 
-Input paths resolve relative to your working directory. Repeat `--picture` in the same order as the subject references. To inspect just the structured prompt, use `gwm-elysium rewrite`. Use `--pe api` for a custom endpoint or `--pe qwen4` for [local inference](rewriter.md#serve-qwen4). With no `--pe` option, `generate` sends the original instruction directly to the sampler.
+Input paths resolve relative to your working directory. Repeat `--picture` in the same order as the subject references. To inspect the structured conditioning specification, use `gwm-elysium rewrite`. Use `--pe api` for a custom endpoint or `--pe qwen4` for [local inference](rewriter.md#serve-qwen4). With no `--pe` option, `generate` sends the original instruction directly to the sampler.
 
-## Compare event rewrites
+<a id="compare-event-rewrites"></a>
 
-With `--pe gemini`, the default `--event-pe raw` rewrites the opening (P0) and keeps the text of subsequent events. Use `--event-pe rewrite` to request short updates. Each update sees the original opening, earlier instructions and the current edit. This example asks Gemini to describe a door closing.
+## Compare raw and planned event instructions
+
+With `--pe gemini`, the default `--event-pe raw` plans the opening $P^0$ and keeps the text of subsequent events. Use `--event-pe rewrite` to plan a short instruction $P^e$ for each event. Each update sees the original opening, earlier instructions and the current edit. This example asks Gemini to describe a door closing.
 
 ```bash
 gwm-elysium generate --checkpoint "$CKPT" --task text_to_av --pe gemini --event-pe rewrite \
@@ -93,9 +95,9 @@ done
 
 ## Task mapping and limits
 
-The command chooses the sampler task from the rewriter's task family and effective audio mode. For example, `--task t2v --audio-mode av` produces `t2va`, `multi_va_gen` produces `multiref_va_gen`, and `v2v` produces `general_v2v`.
+The command chooses the sampler task from the planner's task family and effective audio mode. For example, `--task t2v --audio-mode av` produces `t2va`, `multi_va_gen` produces `multiref_va_gen`, and `v2v` produces `general_v2v`.
 
 - The `general_v2v` benchmark task produces silent video. For an edited source with generated audio, use [quality mode](quality.md).
 - Motion control uses `image_proxy_video`. Pass the control video with `--video` and optionally an opening image with `--picture`. The sampler has no audiovisual proxy task.
-- To request sound, describe it in the instruction and select an audiovisual task. The rewriter and sampler accept text descriptions of sound. Neither accepts audio files.
+- To request sound, describe it in the instruction and select an audiovisual task. The planner and renderer accept text descriptions of sound. Neither accepts audio files.
 - For a local input check, run `gwm-elysium rewrite --task text_to_av --prompt "A small splash." --dry-run`. The result has `model_prompt: null` and cannot be sampled.

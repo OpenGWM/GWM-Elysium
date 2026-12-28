@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gwm-elysium"
-version = "0.2.1"
-description = "Four-step autoregressive audio-video generation, live editing, avatars and prompt rewriting with GWM-Elysium-v1"
+version = "0.2.2"
+description = "Four-step autoregressive audio-video generation, live editing, conversational avatars and conditioning planning with GWM-Elysium-v1"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "LICENSE-MiniMax-H3", "NOTICE"]

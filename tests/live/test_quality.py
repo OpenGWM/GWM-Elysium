@@ -1,4 +1,4 @@
-"""Inspect file editing, PE replay and muxed timestamps without model weights."""
+"""Inspect file editing, conditioning replay and muxed timestamps without model weights."""
 
 import json
 from types import SimpleNamespace
@@ -13,7 +13,7 @@ from gwm_elysium.live.engine.inputs import sample_chunks
 from gwm_elysium.live.engine.recording import quality_recording, write_av_mp4
 from gwm_elysium.live.options import hardware_defaults, parse_args
 from gwm_elysium.live.quality import read_reference, run_quality_job
-from gwm_elysium.pe.live import AVPromptEnhancer, PEConfig
+from gwm_elysium.pe.live import LiveConditioningPlanner, PlannerConfig
 
 BASE = ["--model-dir", "base", "--checkpoint", "model"]
 
@@ -48,7 +48,7 @@ def test_render_and_replay_one_unpadded_file(tmp_path, monkeypatch):
     hardware_defaults(args, 140)
     assert (args.fused, args.crf, args.decode, args.pe) == (0, 10, "exact", "api")
     host = SimpleNamespace(
-        pe=AVPromptEnhancer(PEConfig(mode=args.pe)),
+        pe=LiveConditioningPlanner(PlannerConfig(mode=args.pe)),
         audio_capable=True,
         start_session=render_identity,
         check_session_vram_admission=lambda *_: None,
@@ -72,8 +72,12 @@ def test_render_and_replay_one_unpadded_file(tmp_path, monkeypatch):
     replay = parse_args([*flags, "--compiled-prompt", str(prompt)])
     hardware_defaults(replay, 140)
     assert run_quality_job(host, replay)["compiled_prompt"] == record["text"]
+    replay.output = prompt
+    with pytest.raises(ValueError, match="overwrite input"):
+        run_quality_job(host, replay)
+    assert prompt.read_text() == record["text"]
     replay.output = source
-    with pytest.raises(ValueError, match="different paths"):
+    with pytest.raises(ValueError, match="overwrite input"):
         run_quality_job(host, replay)
 
 

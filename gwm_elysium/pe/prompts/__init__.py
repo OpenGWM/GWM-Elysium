@@ -1,4 +1,4 @@
-"""Shared system instructions for GWM-Elysium prompt rewriting."""
+"""Shared audiovisual planning policy for GWM-Elysium-v1."""
 
 from pathlib import Path
 

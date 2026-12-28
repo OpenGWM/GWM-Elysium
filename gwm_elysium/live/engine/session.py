@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 
 from gwm_elysium.core.checkpoint import SGF_STEPS
+from gwm_elysium.pe.captions import is_compiled_prompt
 from gwm_elysium.pe.live import format_live_edit
 
 from .audio_stream import (
@@ -62,13 +63,12 @@ def drain(q, cancel):
         yield item
 
 
-def cue_schedule(cues, max_chunks: int) -> dict[int, str]:
-    """The last edit on each global boundary wins, as for one harness channel."""
+def cue_schedule(cues, max_chunks: int, refs: list[dict], *, require_compiled: bool):
+    """Validate all cues up front. Later cues bind to the references active at playback."""
     from gwm_elysium.harness import first_chunk
 
-    if not isinstance(cues, list):
-        raise TypeError("cues must be a list of {at_ms, prompt} objects")
     schedule = {}
+    opening = None
     previous = 0
     for cue in cues:
         if not isinstance(cue, dict) or set(cue) != {"at_ms", "prompt"}:
@@ -79,9 +79,14 @@ def cue_schedule(cues, max_chunks: int) -> dict[int, str]:
             raise ValueError("Expected nonempty cue prompts in chronological order")
         if max_chunks and chunk >= max_chunks:
             raise ValueError(f"No chunk remains for the cue at {at} ms")
+        if require_compiled and not is_compiled_prompt(prompt):
+            raise ValueError("This server requires precompiled cues")
+        plan = format_live_edit(prompt, refs)
+        if chunk == 0:
+            opening = plan
         previous = at
         schedule[chunk] = prompt
-    return schedule
+    return schedule, opening
 
 
 @dataclass
@@ -175,7 +180,11 @@ class LiveAVSession:
             refresh, self.pending_refresh = self.pending_refresh, False
             cue = self.cues.pop(global_chunk, None)
         if edit is None and cue is not None:
-            edit = {"prompt": format_live_edit(cue, self.refs)["compiled_prompt"]}
+            try:
+                edit = {"prompt": format_live_edit(cue, self.refs)["compiled_prompt"]}
+            except ValueError as exc:
+                # A manual edit may have changed the reference set since startup.
+                self.meta["last_edit_error"] = f"Skipped cue at frame {global_chunk * CHUNK_PIXEL_FRAMES}: {exc}"
         return edit, refresh
 
     @property

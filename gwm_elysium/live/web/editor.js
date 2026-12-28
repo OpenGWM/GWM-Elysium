@@ -12,8 +12,8 @@ const ROLES = {
 
 export function showPrompt(pe) {
   if (!pe) return;
-  if (pe.deferred) $("mPe").textContent = "模板 · 待增强";
-  else if (pe.effective_backend) $("mPe").textContent = pe.fallback_reason ? "增强失败 · 模板" : pe.effective_backend;
+  if (pe.deferred) $("mPe").textContent = "本地草案 · 待规划";
+  else if (pe.effective_backend) $("mPe").textContent = pe.fallback_reason ? "规划失败 · 本地草案" : pe.effective_backend;
   $("peVisual").textContent = pe.compiled_prompt || pe.detailed_description || pe.summary || "";
   $("peSound").textContent = pe.overall_soundscape || "N/A";
 }
@@ -261,21 +261,21 @@ export function createEditor({ currentId, apply, submit, useVlm }) {
       $("peVisual").textContent = compiledPrompt;
       return;
     }
-    setToast("正在编译音视频提示词…");
+    setToast("正在规划音视频条件…");
     $("btnPePreview").disabled = true;
     try {
       const data = await request("/api/pe/compile", { ...inputs(), sid });
       if (snapshot !== revision || currentId() !== sid) return;
       compiledPrompt = data.fallback_reason ? "" : data.compiled_prompt;
       showPrompt(data);
-      setToast(`AV PE 编译完成（${data.effective_backend}, ${data.elapsed_ms} ms）`);
+      setToast(`条件规划完成（${data.effective_backend}, ${data.elapsed_ms} ms）`);
     } catch (error) {
-      if (sid === currentId()) setToast("PE 预览失败，" + error.message);
+      if (sid === currentId()) setToast("条件预览失败，" + error.message);
     } finally {
       $("btnPePreview").disabled = false;
     }
   };
-  $("btnApplyDrawer").onclick = () => submit("Prompt Studio");
+  $("btnApplyDrawer").onclick = () => submit("条件规划");
 
   selectPreset(PRESETS[0]);
   return { prompt, updateActiveBadge, invalidate };

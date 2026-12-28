@@ -1,4 +1,4 @@
-"""Generate clips, edit video, rewrite prompts and render avatar dialogue with GWM-Elysium-v1."""
+"""Plan conditioning, generate audiovisual clips, edit video and render conversational avatars with GWM-Elysium-v1."""
 
 from __future__ import annotations
 
@@ -43,9 +43,9 @@ def generate_command(argv):
         "--pe",
         default="off",
         choices=("off", "gemini", "qwen4", "api"),
-        help="Rewrite the opening with Gemini 3.8 Flash, local Qwen4 or a custom endpoint",
+        help="Plan the opening with Gemini 3.8 Flash, local Qwen4 or a custom endpoint",
     )
-    group.add_argument("--fields", type=Path, help="Local structured model reply to compile offline")
+    group.add_argument("--fields", type=Path, help="Verify and assemble a saved JSON plan offline")
     p.add_argument(
         "--event",
         action="append",
@@ -64,7 +64,7 @@ def generate_command(argv):
         "--event-pe",
         choices=("raw", "rewrite"),
         default="raw",
-        help="Keep event text verbatim or rewrite each update using --pe",
+        help="Keep event text verbatim or plan each released update using --pe",
     )
     p.add_argument("--duration-ms", type=int, default=6000)
     p.add_argument("--checkpoint", type=Path)
@@ -79,6 +79,7 @@ def generate_command(argv):
         p.error("--event-pe rewrite requires --event and an enabled --pe backend")
     fields = None
     if args.fields is not None:
+        sampling.check_output(args.output, [args.fields])
         fields = json.loads(args.fields.read_text(encoding="utf-8"))
         if not isinstance(fields, dict):
             p.error("--fields expects a JSON object")
@@ -187,7 +188,7 @@ def benchmark_command(argv):
 COMMANDS = {
     "generate": ("Generate a clip or preview the request without weights.", generate_command),
     "sample": ("Render a JSONL manifest with the four-step audio-video model.", sample_command),
-    "rewrite": ("Rewrite an instruction for GWM-Elysium-v1.", rewrite),
+    "rewrite": ("Run the Standalone Conditioning Planner for one request.", rewrite),
     "timeline": ("Inspect a StreamEval case or export timed requests.", timeline),
     "live": ("Live video editing from a camera or file. Use --mode quality for MP4 output.", live_command),
     "avatar": ("Conversational avatars with scripted speech, replies and listening turns.", avatar_command),

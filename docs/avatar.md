@@ -2,7 +2,7 @@
 
 Use `avatar` to make a talking or listening clip from a portrait. The avatar prompt
 compiler keeps the voice description stable, puts spoken words first and describes room
-sound separately. It bypasses the editing and benchmark rewriter.
+sound separately. Dialogue and action planning are separate from the standalone conditioning planner used for editing and benchmarks.
 
 ## Script a clip
 

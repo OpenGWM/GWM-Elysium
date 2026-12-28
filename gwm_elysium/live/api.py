@@ -7,8 +7,6 @@ from pathlib import Path
 import torch
 
 from gwm_elysium.core.checkpoint import SGF_STEPS
-from gwm_elysium.pe.captions import is_compiled_prompt
-from gwm_elysium.pe.live import format_live_edit, validate_live_prompt
 
 from .engine.audio_stream import CHUNK_PIXEL_FRAMES
 from .engine.session import LiveAVSession, cue_schedule
@@ -172,23 +170,15 @@ def create_app(host):
         sample = None
         if body.source_mode == "sample":
             sample = str(asset(demo_dir, body.sample_name, VIDEOS))
+        save_path = body.save_path(args.allow_save_dir)
+        if sample and save_path and Path(save_path) == Path(sample).resolve():
+            raise HTTPException(422, "The recording would overwrite its source video")
+        refs = body.load_refs(demo_dir)
         try:
-            cues = cue_schedule(body.cues, body.max_chunks)
+            cues, result = cue_schedule(body.cues, body.max_chunks, refs, require_compiled=args.require_pe)
         except (TypeError, ValueError) as exc:
             raise HTTPException(422, str(exc)) from exc
-        refs = body.load_refs(demo_dir)
-        for cue in cues.values():
-            if args.require_pe or is_compiled_prompt(cue):
-                errors = validate_live_prompt(cue, len(refs))
-                if errors:
-                    raise HTTPException(422, "; ".join(errors))
-        result = None
-        if 0 in cues:
-            try:
-                result = format_live_edit(cues[0], refs)
-            except ValueError as exc:
-                raise HTTPException(422, str(exc)) from exc
-        elif body.instruction or body.compiled_prompt or args.require_pe:
+        if result is None and (body.instruction or body.compiled_prompt or args.require_pe):
             result = body.compile(
                 host, refs, sample=sample, defer=body.defer_pe and not sample and not cues, strict=args.require_pe
             )
@@ -211,7 +201,7 @@ def create_app(host):
             max_chunks=body.max_chunks,
             pace_sample=body.pace_sample,
             refresh_chunks=body.refresh_chunks or args.refresh_chunks,
-            save_mp4_path=body.save_path(args.allow_save_dir),
+            save_mp4_path=save_path,
             crf=args.crf,
             cues={k: v for k, v in cues.items() if k},
         )

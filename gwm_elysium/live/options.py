@@ -130,8 +130,8 @@ def parse_args(argv=None):
     perf.add_argument("--weights-cache", default="", help="Optional directory for merged weights")
     perf.add_argument("--offload-vlm", action="store_true", help="Offload Qwen3-VL between calls")
 
-    pe = p.add_argument_group("prompt enhancement")
-    pe.add_argument("--pe", default="auto", choices=PE_MODES, help="Reference analysis backend")
+    pe = p.add_argument_group("conditioning planner")
+    pe.add_argument("--pe", default="auto", choices=PE_MODES, help="Backend for reference-guided planning")
     pe.add_argument("--require-pe", action="store_true", help="Disable live reference fallback")
     pe.add_argument("--pe-api-base", default="")
     pe.add_argument("--pe-api-key", default="", help="Prefer the PE_API_KEY environment variable")

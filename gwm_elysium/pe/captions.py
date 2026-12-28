@@ -1,4 +1,4 @@
-"""Canonical caption structure, media labels and validation shared by file and live editing."""
+"""GWM-Elysium-v1 local fast path and shared verification of section order and media labels."""
 
 import re
 
@@ -166,6 +166,26 @@ def compile_live_edit_template(instruction: str) -> str:
     return TEMPLATE.replace(PLACEHOLDER, instruction)
 
 
+def live_instruction(text: str) -> str:
+    """Recover an instruction only when it round-trips through the exact local template."""
+    start, end = TEMPLATE.split(PLACEHOLDER)
+    instruction = text[len(start) : -len(end)]
+    if compile_live_edit_template(instruction) != text:
+        raise ValueError("Expected the exact live_video_editing template")
+    return instruction
+
+
+def extend_opening(opening: str, update: str) -> str:
+    """Merge a zero-time edit into the instruction without corrupting section boundaries."""
+    if is_compiled_prompt(update):
+        raise ValueError("A zero-time edit must be an instruction, not a complete specification")
+    if not is_compiled_prompt(opening):
+        return opening + "\n" + update
+    if "edit_instruction:" not in opening:
+        raise ValueError("Merge the zero-time edit into the original instruction before planning a six-section opening")
+    return compile_live_edit_template(live_instruction(opening) + "\n" + update)
+
+
 def validate_official_prompt(text: str, task: str, num_pictures: int = 0) -> list[str]:
     if not isinstance(text, str):
         return ["Prompt must be a string"]
@@ -173,9 +193,7 @@ def validate_official_prompt(text: str, task: str, num_pictures: int = 0) -> lis
         return validate_six_section_text(text, task=task, num_pictures=num_pictures)
     try:
         TASKS[LIVE_EDIT].check_pictures(num_pictures)
-        start, end = TEMPLATE.split(PLACEHOLDER)
-        if text == compile_live_edit_template(text[len(start) : -len(end)]):
-            return []
+        live_instruction(text)
     except ValueError as exc:
         return [str(exc)]
-    return ["Expected the exact live_video_editing template"]
+    return []

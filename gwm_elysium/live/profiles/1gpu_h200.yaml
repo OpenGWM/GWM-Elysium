@@ -1,5 +1,5 @@
 # Single-GPU Profile (1x H200 140 GiB) — In-process SP=1, zero NCCL
-# Optional prompt enhancement runs in a separate service.
+# The local fast path needs no planning service.
 gpus: 1
 width: 832
 height: 480

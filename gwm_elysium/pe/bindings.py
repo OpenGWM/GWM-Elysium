@@ -21,7 +21,7 @@ def binding_entities(binding):
         raise ValueError("Binding entities must be a list of names or objects")
     for entity in entities or [{}]:
         spec = {**binding, **({"target": entity} if isinstance(entity, str) else entity)}
-        for key in ("role", "target", "operation"):
+        for key in ("role", "target", "operation", "source_target"):
             if spec.get(key) is not None and not isinstance(spec[key], str):
                 raise ValueError(f"Binding {key} must be text")
         yield spec
@@ -84,6 +84,9 @@ def check_bindings(records, bindings, num_pictures, *, editing):
                 raise ValueError(f"{picture} type incompatible with role {role}")
             if operation and subject["operation"] != operation:
                 raise ValueError(f"Preserve the operation bound to {picture}")
+            locator = (entity.get("source_target") or "").strip()
+            if locator and locator.casefold() != (subject.get("source_target") or "").strip().casefold():
+                raise ValueError(f"Copy the requested source_target for {picture} exactly")
             target = (entity.get("target") or "").strip()
             if target and targets.setdefault(subject["id"], target).casefold() != target.casefold():
                 raise ValueError("Distinct targets must remain separate subjects")

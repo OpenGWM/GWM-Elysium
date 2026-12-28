@@ -46,7 +46,7 @@ def test_quality_keeps_physical_frame_and_sample_counts(session, count, audio):
         assert bool(clip.streams.audio) == audio
         if audio:
             stream = clip.streams.audio[0]
-            assert stream.time_base.denominator == 32000
+            assert stream.time_base is not None and stream.time_base.denominator == 32000
             assert stream.duration == samples
 
 

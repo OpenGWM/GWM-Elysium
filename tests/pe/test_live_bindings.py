@@ -10,7 +10,7 @@ from PIL import Image
 from gwm_elysium.pe import CoreRequest, api_client, run_core_request
 from gwm_elysium.pe.captions import EDIT_PREFIX, validate_six_section_text
 from gwm_elysium.pe.compiler import compile_response
-from gwm_elysium.pe.live import AVPromptEnhancer, PEConfig
+from gwm_elysium.pe.live import LiveConditioningPlanner, PlannerConfig
 from gwm_elysium.pe.prompts import SYSTEM_PROMPT
 from gwm_elysium.pe.task_specs import LIVE_EDIT, REFERENCE_EDIT, user_text
 
@@ -43,8 +43,8 @@ def test_camera_reference_repair_and_cache(monkeypatch):
 
     send = Mock(side_effect=[answer(summary="An untagged cup."), answer(), answer(), answer()])
     monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
-    pe = AVPromptEnhancer(
-        PEConfig(mode="gemini", api_base="https://example.invalid/v1", api_key="test-credential", timeout_s=7)
+    pe = LiveConditioningPlanner(
+        PlannerConfig(mode="gemini", api_base="https://example.invalid/v1", api_key="test-credential", timeout_s=7)
     )
     edit = "Apply the lighting to the cup."
     result = pe.compile_live_edit(edit, frame, refs, sound_hint="Hold the water sound.")
@@ -83,7 +83,7 @@ def test_no_future_frame_required_for_live_reference_only():
     with pytest.raises(ValueError, match="source"):
         user_text(request)
 
-    pe = AVPromptEnhancer(PEConfig(mode="off"))
+    pe = LiveConditioningPlanner(PlannerConfig(mode="off"))
     result = pe.compile_live_edit(request.original, refs=[{"pil": picture, "role": "background"}])
     prompt = result["compiled_prompt"]
     assert "replace the scene background in <Video 1> with <Subject 1>" in prompt
@@ -97,7 +97,7 @@ def test_source_only_is_identical_to_file_rewrite_without_a_model(mode, tmp_path
     source = tmp_path / "stream.mp4"
     source.touch()
     file_result = run_core_request(CoreRequest(LIVE_EDIT, "变成夜景 Scene sound: Rain.", video=source))
-    pe = AVPromptEnhancer(PEConfig(mode=mode, local_model_path="unavailable"))
+    pe = LiveConditioningPlanner(PlannerConfig(mode=mode, local_model_path="unavailable"))
     result = pe.compile_live_edit("  变成夜景 ", sound_hint="Rain.", music_hint="N/A", strict=True)
     assert result["effective_backend"] == "template"
     prompt = result["compiled_prompt"]
@@ -108,7 +108,7 @@ def test_source_only_is_identical_to_file_rewrite_without_a_model(mode, tmp_path
 
 
 def test_local_picture_slots_and_saved_prompt_must_agree():
-    pe = AVPromptEnhancer(PEConfig())
+    pe = LiveConditioningPlanner(PlannerConfig())
     refs = [
         {"role": "wardrobe", "source_target": "the blue jacket"},
         {"role": "style", "description": "ink drawing"},
@@ -119,7 +119,11 @@ def test_local_picture_slots_and_saved_prompt_must_agree():
     assert "replace the blue jacket in <Video 1> with <Subject 1>" in prompt
     assert "<Subject 2>: attribute_transfer" in prompt
     assert "<Subject 3>: identity_reference" in prompt
-    assert 'Use the reference image on her left hand. Keep the sign "her left".' in prompt
+    assert 'Use <Subject 1> on her left hand. Keep the sign "her left".' in prompt
+    second = pe.compile_live_edit("Use <Picture 2> on her left hand.", refs=refs)
+    assert "Use <Subject 2> on her left hand." in second["compiled_prompt"]
+    with pytest.raises(ValueError, match="supplied media"):
+        pe.compile_live_edit("Apply <Picture 7>.", refs=refs)
     assert pe.compile_live_edit("", refs=refs, compiled_prompt=prompt)["compiled_prompt"] == prompt
     with pytest.raises(ValueError):
         pe.compile_live_edit("", refs=refs[:2], compiled_prompt=prompt)

@@ -1,1 +1,1 @@
-"""Prompt enhancement tests."""
+"""Conditioning planner tests."""

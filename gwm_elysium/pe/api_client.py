@@ -1,4 +1,4 @@
-"""Configuration, chat transport and response repair for prompt enhancement."""
+"""Planner configuration, MLLM requests and diagnostic-guided plan revision."""
 
 import http.client
 import json
@@ -74,12 +74,12 @@ class Settings:
             raise ValueError("PE_MAX_TOKENS must be a positive integer")
         settings = cls.from_profile(profile, backend, max_tokens=int(limit))
         if settings.model != QWEN4_MODEL and not settings.api_key:
-            raise ValueError("Missing PE_API_KEY for the configured PE service")
+            raise ValueError("Missing PE_API_KEY for the configured planner endpoint")
         return settings
 
     @staticmethod
     def auto_mode(base_url=""):
-        """Quality mode only sends media to an explicitly configured PE service."""
+        """Quality mode only sends media to an explicitly configured planner endpoint."""
         return "api" if base_url or active_profile().get("PE_BASE_URL") else "fast"
 
     @classmethod
@@ -99,7 +99,7 @@ class Settings:
             or endpoint.port == 0
             or any(c.isspace() for c in settings.base_url)
         ):
-            raise ValueError("PE requires an HTTP(S) chat endpoint")
+            raise ValueError("The planner requires an HTTP(S) chat endpoint")
         if not settings.api_key and endpoint.scheme == "https" and endpoint.netloc == "api.openai.com":
             return replace(settings, api_key=os.getenv("OPENAI_API_KEY", ""))
         return settings

@@ -1,4 +1,4 @@
-"""Compile edits from the current source frame and active reference pictures."""
+"""Plan live conditioning from visible source frames and active reference pictures."""
 
 from __future__ import annotations
 
@@ -56,12 +56,27 @@ def reference_record(ref, index):
     }
 
 
+def reference_bindings(refs, records):
+    """Keep explicit targets fixed while the MLLM can group unbound views by identity."""
+    bindings = []
+    for ref, subject in zip(refs, records, strict=True):
+        target = (ref.get("source_target") or "").strip()
+        if not target and not ref.get("operation"):
+            continue
+        operation = subject["operation"]
+        binding = {"picture": subject["references"][0], "operation": operation}
+        if target:
+            binding["source_target" if operation == "replacement" else "target"] = target
+        bindings.append(binding)
+    return bindings
+
+
 def caption(value):
     """Keep task prefixes and numbered media labels under the compiler's control."""
     value = strip_prefixes(clean_field(value, "caption"), EDIT_SENTENCE)
     value = value.replace("<Video 1>", "the source scene")
-    value = re.sub(r"<Picture [1-9][0-9]*>", "the reference image", value)
-    value = re.sub(r"\(?<Subject [1-9][0-9]*>\)?", "", value)
+    # The local path binds one subject per picture. The verifier rejects unknown indices.
+    value = re.sub(r"<Picture ([1-9][0-9]*)>", r"<Subject \1>", value)
     return clean_field(value, "caption")
 
 
@@ -77,7 +92,12 @@ def compile_reference_edit_fast(instruction, refs, sound_hint="", music_hint="")
         description = caption(ref.get("description") or record["type"]).rstrip(".")
         labels.append(f"{description} ({record['id']})")
     bindings = ", ".join(labels)
-    request = CoreRequest(REFERENCE_EDIT, instruction, pictures=tuple(r.get("pil") for r in refs))
+    request = CoreRequest(
+        REFERENCE_EDIT,
+        instruction,
+        pictures=tuple(r.get("pil") for r in refs),
+        bindings=reference_bindings(refs, subjects),
+    )
     fields = {
         "subjects": subjects,
         "summary": f"The edited scene uses {bindings}. {instruction}",
@@ -135,7 +155,7 @@ def format_live_edit(text: str, refs: list[dict], sound_hint: str = "", music_hi
 
 
 @dataclass
-class PEConfig:
+class PlannerConfig:
     mode: str = "fast"
     api_base: str = field(default="", repr=False)
     api_key: str = field(default="", repr=False)
@@ -206,12 +226,12 @@ class QwenChat:
             return processor.batch_decode(reply, skip_special_tokens=True)[0].strip()
 
 
-class AVPromptEnhancer:
-    """Use one PE backend per host and cache successful rewrites within each session."""
+class LiveConditioningPlanner:
+    """Plan reference edits with the shared verifier and cache accepted specifications per session."""
 
     def __init__(
         self,
-        cfg: PEConfig,
+        cfg: PlannerConfig,
         *,
         shared_model=None,
         shared_processor=None,
@@ -225,14 +245,14 @@ class AVPromptEnhancer:
         self.qwen = None
         if cfg.mode == "shared":
             if shared_model is None or shared_processor is None:
-                raise ValueError("Shared PE requires the full Qwen3-VL model and processor")
+                raise ValueError("Shared planning requires the full Qwen3-VL model and processor")
             self.qwen = QwenChat(cfg, shared_model, shared_processor, shared_lock, shared_context, outer_lock)
         elif cfg.mode == "local":
             if not cfg.local_model_path:
-                raise ValueError("Local PE requires --pe-model")
+                raise ValueError("Local planning requires --pe-model")
             self.qwen = QwenChat(cfg)
         elif cfg.mode not in LOCAL_MODES | {"api", "gemini", "qwen4"}:
-            raise ValueError(f"Unsupported PE mode: {cfg.mode}")
+            raise ValueError(f"Unsupported planner mode: {cfg.mode}")
 
     @cached_property
     def settings(self):
@@ -285,6 +305,7 @@ class AVPromptEnhancer:
             instruction,
             pictures=tuple(ref["pil"] for ref in refs),
             video=frames[0] if frames else None,
+            bindings=reference_bindings(refs, records),
         )
         context = json.dumps({"pictures": records, "sound": sound, "music": music}, ensure_ascii=False)
         text = f"Context: {context}\n{user_text(request, live=True)}"
@@ -349,7 +370,7 @@ class AVPromptEnhancer:
                 )
             except (ValueError, RuntimeError, OSError, HTTPException) as error:
                 if strict:
-                    raise RuntimeError("Reference prompt enhancement failed") from error
+                    raise RuntimeError("Reference planning failed") from error
                 # Do not send provider response text or endpoint credentials to the browser.
                 reason = type(error).__name__
                 backend = "rule_fallback"
@@ -405,3 +426,8 @@ class AVPromptEnhancer:
             "backend": self.cfg.mode,
             "elapsed_ms": round((time.perf_counter() - start) * 1000, 1),
         }
+
+
+# Keep imports from the first public release working.
+AVPromptEnhancer = LiveConditioningPlanner
+PEConfig = PlannerConfig

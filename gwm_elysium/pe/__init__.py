@@ -1,4 +1,4 @@
-"""Rewrite prompts and timed edits for GWM-Elysium."""
+"""Standalone Conditioning Planner and timed updates for GWM-Elysium-v1."""
 
 from importlib import import_module
 

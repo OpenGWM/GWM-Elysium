@@ -1,4 +1,4 @@
-"""GWM-Elysium-v1 inference and prompt enhancement."""
+"""GWM-Elysium-v1 conditioning planning and audiovisual rendering."""
 
 from .core.checkpoint import Checkpoint
 from .generation import generate, prepare

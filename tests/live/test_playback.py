@@ -140,3 +140,34 @@ def test_shared_qwen_releases_generation_layers_after_failed_rewrite():
         assert language.layers is encoder.full_layers
         raise ValueError("bad reply")
     assert language.layers is features
+
+
+def test_sample_prefetch_hides_future_frames_from_planner(session, tmp_path, monkeypatch):
+    from gwm_elysium.live.requests import Frame
+
+    source = np.repeat(np.array([30, 100, 220], dtype=np.uint8), 17)
+    frames = np.broadcast_to(source[:, None, None, None], (51, 64, 64, 3))
+    session.sample_path = str(write_av_mp4(tmp_path / "source.mp4", frames))
+    session.source_mode = "sample"
+    session.pace_sample = False
+    chunks = sample_chunks(session)
+    prepared = queue.Queue()
+    for index in range(2):
+        batch, stamp = next(chunks)
+        prepared.put((batch, index, (None, None, None, 0, 0), stamp))
+    prepared.put(None)
+    chunks.close()
+
+    current = Frame()
+    visible = []
+
+    def step(*args, **kwargs):
+        frame = current.current_frame(session)
+        visible.append(None if frame is None else np.asarray(frame).mean())
+        return torch.empty(5, 96), None
+
+    host = SimpleNamespace(dev="cpu", rope_mode="native_absolute", transport=SimpleNamespace(step_v2v=step))
+    monkeypatch.setattr(torch.cuda, "current_stream", Mock())
+    render(host, session, {"lat_h": 2, "lat_w": 2, "target_t0": 100}, prepared, queue.Queue(), None)
+    assert visible == [None, pytest.approx(30, abs=3)]
+    assert np.asarray(current.current_frame(session)).mean() == pytest.approx(100, abs=3)

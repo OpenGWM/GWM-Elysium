@@ -1,4 +1,4 @@
-"""Timed updates use released inputs and share the ordinary PE repair budget."""
+"""Timed updates use released inputs and share the planner’s verification budget."""
 
 import json
 from unittest.mock import Mock
@@ -6,7 +6,9 @@ from unittest.mock import Mock
 import pytest
 from PIL import Image
 
+from gwm_elysium import CoreRequest, Cue, prepare
 from gwm_elysium.pe import Settings, api_client, rewrite_event, rewrite_reference
+from gwm_elysium.pe.captions import compile_live_edit_template
 
 SETTINGS = Settings("https://example.invalid/v1", "gemini-3.8-flash", "test")
 
@@ -137,3 +139,45 @@ def test_invalid_suffix_exhausts_shared_budget(monkeypatch, event, reply, error)
     with pytest.raises(RuntimeError, match=error):
         rewrite_event("A forest", event, settings=SETTINGS, max_attempts=1)
     chat.assert_called_once()
+
+
+def test_zero_time_instruction_stays_inside_the_compiled_specification(tmp_path):
+    source = tmp_path / "source.mp4"
+    source.touch()
+    local = compile_live_edit_template("Close the door.")
+    opening = CoreRequest("live_video_editing", local, video=source)
+    cue = Cue("color", 0, "Make it blue.")
+    record = prepare(opening, tmp_path / "out.mp4", pe="gemini", events=(cue,))
+    assert record["text"] == compile_live_edit_template("Close the door.\nMake it blue.")
+
+    from gwm_elysium.pe.compiler import compile_response
+    from tests.pe.prompt_cases import GEN
+
+    full, errors = compile_response(CoreRequest("text_to_av", "A ball."), GEN)
+    assert not errors
+    with pytest.raises(ValueError, match="zero-time"):
+        prepare(CoreRequest("text_to_av", full), "out.mp4", events=(cue,))
+
+
+def test_compiled_event_keeps_its_exact_bytes_until_encoding(tmp_path):
+    import torch
+
+    from gwm_elysium.core.ar.causal_conditioning import encode_text_event
+    from gwm_elysium.core.ar.timed_events import request_events
+    from gwm_elysium.core.tasks import TASKS, adapt_record
+
+    specification = compile_live_edit_template("Add rain.")
+    cue = {"at_seconds": 1, "prompt": specification}
+    ((_, prompt),) = request_events({"events": [cue]}, TASKS["general_v2v_events"])
+    assert prompt == specification
+    clips = {
+        "type": "video",
+        "task_id": "general_v2v_events",
+        "text": "A dry street.",
+        "video_path": ["a.mp4", specification, "b.mp4"],
+        "src_video_path": ["source1.mp4", "source2.mp4"],
+    }
+    assert adapt_record(clips, tmp_path / "clips.jsonl")["text_events"] == (specification,)
+    encode = Mock(return_value=(torch.zeros((1, 1, 1)), [0]))
+    encode_text_event(encode, "Opening", None, 0, 0, prompt, encoding="standalone", tokenize=None)
+    encode.assert_called_once_with("## Event 1\n" + specification, None)

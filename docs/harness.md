@@ -2,7 +2,7 @@
 
 Plan when a prompt can affect the picture, inspect interruptions, and replay
 [StreamEval v1 inputs](https://github.com/StreamEval/StreamEval/tree/e3babc20b83457dfc02914e2b64172401cdc833c).
-The planner uses Python 3.11+ and the source checkout. It loads no weights, starts
+The timeline tools use Python 3.11+ and the source checkout. It loads no weights, starts
 no services and sends no data over the network.
 
 ## Try it on CPU
@@ -19,6 +19,8 @@ The first command prints the offline timeline. At 24 fps and five latent frames
 per chunk, a request at 1,000 ms first becomes eligible at frame 34 (1.417 s).
 Frame 17 would reveal the change 292 ms early. The second command replays a
 scripted interruption and prints the confirmed history and GWM-Elysium-v1 request.
+
+A saved conditioning specification retains its original whitespace through replay. When adding a cue at 0 ms, supply a raw opening or a three-section local edit. For a six-section opening, include the zero-time instruction before planning so it cannot accidentally become part of the music field.
 
 ## Export a plan
 

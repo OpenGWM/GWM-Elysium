@@ -2,7 +2,7 @@
 
 Use a camera feed or your own MP4 as the source for a live edit. The browser sends frames to the server, where a four-step GWM-Elysium-v1 model generates video and a 32 kHz stereo soundtrack in 17-frame chunks at 24 fps. The camera sends up to 12 JPEGs per second. The server timestamps incoming frames, resamples to 24 fps and skips old frames if inference falls behind. The microphone stays off.
 
-For a complete MP4 with the original frame count and no interactive refresh, use [quality mode](quality.md). For offline benchmark inputs and prompt replay, see the [shared prompt rewriter](rewriter.md).
+For a complete MP4 with the original frame count and no interactive refresh, use [quality mode](quality.md). For offline benchmark inputs and prompt replay, see the [Standalone Conditioning Planner](rewriter.md).
 
 ## Set up the server
 
@@ -35,7 +35,7 @@ The default address is [http://localhost:8000](http://localhost:8000). For a rem
 
 1. Choose a text preset or type an edit, such as “Change the background to a rainy street with reflected neon lights.”
 2. Click **打开摄像头** to start the camera. The **上传参考图** menu accepts up to four images. Assign each one a role for clothing, background, style or subject.
-3. Use **生效** to apply another instruction while the session is running. Open **Prompt / 监控** to inspect prompt details and timing.
+3. Use **生效** to apply another instruction while the session is running. Open **条件 / 监控** to inspect the conditioning specification and timing.
 4. Select **结束** to stop the session and **下载 MP4** to save the available recording.
 
 To work without a camera, create `demo_assets/` on the server and add a short 24 fps H.264 MP4. Set `--assets-dir` to use a different directory. Refresh the page to see the video selector. The server loops the entire video at 24 fps and ignores its audio. Other input rates will change the playback duration. The live download contains up to 180 chunks (about two minutes). Check `record_truncated` in the session stats for longer runs.
@@ -106,9 +106,11 @@ gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" --require-f
 
 The strict check runs the kernels on each visible GPU. Without FA3, workers can use a compatible FlashAttention 2 or PyTorch SDPA backend. Inspect `attention_backend` and `fp8_enabled` in `GET /api/health` to check the selected kernels. Devices below 70 GiB use a smaller history and disable graph capture.
 
-## Choose prompt enhancement
+<a id="choose-prompt-enhancement"></a>
 
-The [live prompt enhancer](../gwm_elysium/pe/live.py) shares the [benchmark compiler](rewriter.md) and its reference numbering. With no reference images, the server inserts your instruction and optional sound hints into the local `live_video_editing` template. This path needs no model call or video decode, even with `--pe gemini`.
+## Choose the conditioning planner
+
+The [live conditioning planner](../gwm_elysium/pe/live.py) shares its planning policy, media labels and deterministic verifier with the [standalone planner](rewriter.md). With no reference images, the server inserts your instruction and optional sound hints into the local `live_video_editing` template. This path needs no model call or video decode, even with `--pe gemini`.
 
 With one to four references, the task is `reference_guided_editing`. Each picture is bound to its subject and operation. The live backend sees at most one source frame, either the current camera image or the visible frame of a video. A file session can use frame zero at startup.
 
@@ -124,13 +126,17 @@ With one to four references, the task is `reference_guided_editing`. Each pictur
 
 The configured service can receive your instruction, camera frame and uploaded images. Choose a trusted provider and obtain consent before sharing media. Keep credentials out of command lines and source files.
 
-Use `POST /api/pe/compile` to preview a prompt. Send the returned `compiled_prompt` unchanged to `/api/session` or `/api/edit/{sid}` with the same references. Keep leading and trailing newlines. The server validates the prompt and skips rewriting. In a response, inspect `pe.effective_backend` and `pe.fallback_reason` to see whether a model ran or the local compiler handled a failed rewrite.
+Use `POST /api/pe/compile` to preview a prompt. Send the returned `compiled_prompt` unchanged to `/api/session` or `/api/edit/{sid}` with the same references. Keep leading and trailing newlines. The verifier checks the saved specification without running the planner again. In a response, inspect `pe.effective_backend` and `pe.fallback_reason` to see whether a model ran or the local compiler handled a failed rewrite.
 
-Use `--pe gemini --require-pe` to return HTTP 502 on a failed reference rewrite. This also requires precompiled cues. Source-only instructions still use the local template.
+Use `--pe gemini --require-pe` to return HTTP 502 on a failed reference-guided planning request. This also requires precompiled cues. Source-only instructions still use the local template.
 
-For a faster camera start with references and a model backend, select **摄像头快速启动**. The first frames use a local draft. After playback begins, the browser requests enhancement only if the user has not edited the prompt. Scheduled sessions and strict PE wait for enhancement at startup.
+For a faster camera start with references and a model backend, select **摄像头快速启动**. The first frames use a local draft. After playback begins, the browser requests MLLM planning only if the user has not edited the prompt. Scheduled sessions and strict mode wait for planning at startup.
+
+For multiple pictures in fast mode, use numbered labels such as `<Picture 1>` and `<Picture 2>`. They bind to distinct subjects in picture order. Explicit replacement targets are checked against the returned plan. When a model endpoint is used for reference-guided live or quality editing, the initial request and any revision share two attempts.
 
 ## Timed edits
+
+The server checks all cues before starting. If a manual reference change invalidates a later cue, the server skips that cue, reports the reason in `meta.last_edit_error` and continues the session.
 
 Enter a schedule in the prompt panel or include `cues` in the initial `POST /api/session` body.
 
@@ -155,7 +161,7 @@ gwm-elysium benchmark --sample input.mp4 --chunks 21 --unpaced \
   --json timing.json --output stream.mp4
 ```
 
-The client decodes the received WebSocket stream and checks frame and audio counts. First-frame time starts at the session request and includes any initial prompt enhancement. The benchmark preserves history on edits. Edit time ends when the server reports the new active prompt. Visible changes can arrive later. The report omits the first two chunks and the final decoder flush from the steady-state percentiles. It includes the per-chunk history, prompt information and peak GPU memory.
+The client decodes the received WebSocket stream and checks frame and audio counts. First-frame time starts at the session request and includes any initial conditioning planning. The benchmark preserves history on edits. Edit time ends when the server reports the new active prompt. Visible changes can arrive later. The report omits the first two chunks and the final decoder flush from the steady-state percentiles. It includes the per-chunk history, prompt information and peak GPU memory.
 
 For a local server, benchmark HTTP requests to `localhost`, `127.0.0.1` or `::1` bypass proxy settings. Use `--unpaced` to measure sustained throughput. Omit it for a 24 fps input clock. Each 17-frame output covers 708.3 ms of playback. Compare the output interval (`period_ms`) to this budget and inspect both p50 and p95. Warm up once per decoder and resolution before comparing runs. To isolate throughput, omit the edit and use identical compiled prompts, seeds, input media and decoder settings.
 
@@ -163,7 +169,7 @@ For a local server, benchmark HTTP requests to `localhost`, `127.0.0.1` or `::1`
 
 These historical measurements come from version 0.1.2. The current release has a different prompt path, input handling and playback buffering. Measure your own server with the command above before choosing a latency target.
 
-The test used the [cup example](reproduction.md#reproduce-the-text-to-av-example) at seed 42, a fixed precompiled prompt and the [reference software stack](reproduction.md#validation-scope). Each row pools two unpaced 21-chunk runs on 14 transformer workers with FP8 projections, FA3 and CUDA graphs. The intervals include generation, audio and video decoding and muxing. Model startup, prompt rewriting and input pacing were excluded.
+The test used the [cup example](reproduction.md#reproduce-the-text-to-av-example) at seed 42, a fixed precompiled prompt and the [reference software stack](reproduction.md#validation-scope). Each row pools two unpaced 21-chunk runs on 14 transformer workers with FP8 projections, FA3 and CUDA graphs. The intervals include generation, audio and video decoding and muxing. Model startup, conditioning planning and input pacing were excluded.
 
 | Resolution | Output decoder | p50 interval | p95 interval | Mean throughput |
 | --- | --- | ---: | ---: | ---: |

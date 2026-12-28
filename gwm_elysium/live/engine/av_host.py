@@ -67,7 +67,7 @@ class AVOmniHost:
         if self.is_low_vram_ada and (args.pe == "shared" or args.offload_vlm):
             raise ValueError("GPUs below 70 GiB require a resident FP8 conditioner. Use --pe fast or api.")
         if args.offload_vlm and args.pe == "shared":
-            raise ValueError("Shared prompt rewriting needs a resident Qwen model.")
+            raise ValueError("Shared conditioning planning needs a resident Qwen model.")
         hardware_defaults(args, minimum)
         self.use_graphs = bool(args.graph and local_dit is None and not self.is_low_vram_ada)
         role = "host_aux" if aux_gpu is not None else "host"

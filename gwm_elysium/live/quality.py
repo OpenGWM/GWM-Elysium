@@ -10,6 +10,7 @@ import av
 from PIL import Image
 
 from gwm_elysium.core.checkpoint import SGF_STEPS
+from gwm_elysium.sampling import check_output
 
 from .engine.session import LiveAVSession
 
@@ -32,6 +33,7 @@ def read_reference(spec: str) -> dict:
     role, target = (metadata + ["", ""])[:2]
     with Image.open(candidate) as image:
         return {
+            "path": candidate,
             "pil": image.convert("RGB"),
             "role": role.strip() or "character",
             "source_target": target.strip(),
@@ -39,34 +41,34 @@ def read_reference(spec: str) -> dict:
         }
 
 
-def read_prompt(value: str) -> str:
-    """Accept an inline prompt or the exact contents of a prompt file."""
-    if "\n" not in value and value.endswith(".txt"):
-        return Path(value).expanduser().read_text(encoding="utf-8")
-    return value
-
-
 def run_quality_job(host, args) -> dict:
     source = args.input.expanduser().resolve(strict=True)
     output = args.output.expanduser().resolve()
     receipt = output.with_suffix(output.suffix + ".json")
-    if source in (output, receipt):
-        raise ValueError("Use different paths for the source, output and receipt")
+    refs = [read_reference(spec) for spec in args.ref]
+    inputs = [source, *(ref["path"] for ref in refs)]
+    prompt = args.compiled_prompt
+    if "\n" not in prompt and prompt.endswith(".txt"):
+        path = Path(prompt).expanduser()
+        inputs.append(path)
+        prompt = path.read_text(encoding="utf-8")
+    check_output(output, inputs)
     problem = host.check_session_vram_admission(args.width, args.height, args.kv_window, "exact")
     if problem:
         raise ValueError(problem)
 
     with av.open(str(source)) as container:
+        if not container.streams.video:
+            raise ValueError(f"No video stream in {source}")
         frame = next(container.decode(video=0), None)
         if frame is None:
             raise ValueError(f"No decodable video frames in {source}")
         opening = frame.to_image()
-    refs = [read_reference(spec) for spec in args.ref]
     pe = host.pe.compile_live_edit(
         args.instruction,
         frame_image=opening,
         refs=refs,
-        compiled_prompt=read_prompt(args.compiled_prompt),
+        compiled_prompt=prompt,
         strict=True,
     )
     session = LiveAVSession(

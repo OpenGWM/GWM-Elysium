@@ -222,7 +222,8 @@ def test_generate_inline_timed_clip(tmp_path, monkeypatch, audio):
         assert container.streams.video[0].frames == 30
         if audio:
             track = container.streams.audio[0]
-            assert track.duration is not None and track.duration * track.time_base == 30 / 24
+            assert track.duration is not None and track.time_base is not None
+            assert track.duration * track.time_base == 30 / 24
 
 
 def test_offline_and_released_event_clocks(tmp_path):

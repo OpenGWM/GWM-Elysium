@@ -43,7 +43,6 @@ def sample_chunks(sess: LiveAVSession):
                     if delay > 0 and sess.cancel_ev.wait(delay):
                         return
                 rgb = resize_cover(frame.to_ndarray(format="rgb24"), sess.width, sess.height)
-                sess.latest_in_frame = rgb
                 batch.append(rgb)
                 index += 1
                 if len(batch) == CHUNK_PIXEL_FRAMES:
