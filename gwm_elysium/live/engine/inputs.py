@@ -8,10 +8,9 @@ import cv2
 import numpy as np
 import torch
 
-from .audio_stream import (
-    CHUNK_PIXEL_FRAMES,
-    VIDEO_FPS,
-)
+from gwm_elysium.core.media_io import VIDEO_FPS, pad_video_tail
+
+from .audio_stream import CHUNK_PIXEL_FRAMES
 from .session import LiveAVSession, put
 
 
@@ -53,9 +52,7 @@ def sample_chunks(sess: LiveAVSession):
         if sess.source_mode == "file":
             sess.meta["input_frames"] = index
             if batch:
-                # Pad only the model input. The recorder trims RGB and PCM on the same clock.
-                batch.extend([batch[-1]] * (CHUNK_PIXEL_FRAMES - len(batch)))
-                yield np.stack(batch), time.time()
+                yield pad_video_tail(batch, CHUNK_PIXEL_FRAMES), time.time()
             return
 
 

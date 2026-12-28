@@ -139,5 +139,6 @@ def adapt_record(record, jsonl, data_root=None):
         "event_clips": clips,
         "text_events": prompts,
         "start_time": _start_times(record.get("start_time"), len(clips)),
+        "output_frames": record.get("output_frames"),
         "output_path": record.get("output_path"),
     }

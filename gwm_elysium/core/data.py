@@ -11,7 +11,7 @@ from torchvision.transforms import InterpolationMode
 from torchvision.transforms.functional import center_crop, resize
 
 from .event_windows import event_budget, event_windows
-from .media_io import read_video
+from .media_io import VIDEO_FPS, pad_video_tail, read_video
 from .tasks import TASKS
 
 __all__ = ["inference_bucket", "load_sample"]
@@ -88,8 +88,7 @@ def _decode(paths, windows, bucket, short_side):
         clips.append(_resize(pixels, height, width, short_side))
     missing = frames - sum(map(len, clips))
     if missing > 0:
-        # Complete the final codec block with the last frame of the last retained clip.
-        clips.append(np.repeat(clips[-1][-1:], missing, axis=0))
+        clips[-1] = pad_video_tail(clips[-1], len(clips[-1]) + missing)
     return clips[0] if len(clips) == 1 else np.concatenate(clips)
 
 
@@ -121,9 +120,10 @@ def load_sample(sample, bucket, processing=None):
         windows, events = event_windows(sample, metadata, frames, processing["text_event_chunk_latent_frames"])
     else:
         start = sample["start_time"]
-        if any(start + frames / 24 > info["duration"] + 1e-3 for info in metadata.values()):
+        count = sample.get("output_frames") or frames
+        if any(start + count / VIDEO_FPS > info["duration"] + 1e-3 for info in metadata.values()):
             raise ValueError("Selected time window is not covered by all paired videos")
-        windows = [(0, start, frames)]
+        windows = [(0, start, count)]
 
     short_side = processing.get("video_sample_size") if processing.get("video_resolution_mode") != "area" else None
     images = []

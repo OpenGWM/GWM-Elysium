@@ -9,14 +9,14 @@ from time import perf_counter
 import av
 import numpy as np
 
-from gwm_elysium.core.media_io import AUDIO_SAMPLE_RATE, add_stereo_track, add_video_track, mux_pcm
-
-VIDEO_FPS = 24
-
-
-def target_total_audio_samples(frames: int, fps: int = VIDEO_FPS, sr: int = AUDIO_SAMPLE_RATE) -> int:
-    """Round the absolute timestamp so that successive chunks never accumulate drift."""
-    return round(frames * sr / fps)
+from gwm_elysium.core.media_io import (
+    AUDIO_SAMPLE_RATE,
+    VIDEO_FPS,
+    add_stereo_track,
+    add_video_track,
+    mux_pcm,
+    target_total_audio_samples,
+)
 
 
 class AVTracks:

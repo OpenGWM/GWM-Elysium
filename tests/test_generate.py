@@ -1,19 +1,25 @@
 """Verify that one CLI invocation compiles a prompt, schedules cues and writes an AV clip."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import av
+import numpy as np
 import pytest
 import torch
+from PIL import Image
 
+from gwm_elysium import CoreRequest, prepare
 from gwm_elysium.cli import main
 from gwm_elysium.core import preparation
+from gwm_elysium.core.ar.av_generation import decode_ar_soundtrack
 from gwm_elysium.core.ar.layout import ReferenceBlock, build_omni_ar_layout
 from gwm_elysium.core.ar.native import PreparedOmniInputs
 from gwm_elysium.core.ar.sgf import sgf_rollout
 from gwm_elysium.core.checkpoint import Checkpoint
 from gwm_elysium.harness import Cue, Timeline
+from gwm_elysium.live.engine.recording import write_av_mp4
 from gwm_elysium.models.minimax_h3_ar_transformer3d import MiniMaxH3OmniARTransformer3DModel
 from gwm_elysium.pipeline.constants import MINIMAX_H3_TEXT_TAG
 from gwm_elysium.pipeline.latents import audio_latent_num_frames
@@ -224,6 +230,59 @@ def test_generate_inline_timed_clip(tmp_path, monkeypatch, audio):
             track = container.streams.audio[0]
             assert track.duration is not None and track.time_base is not None
             assert track.duration * track.time_base == 30 / 24
+
+
+@pytest.mark.parametrize(
+    ("task", "duration_ms", "frames", "offset", "alignment"),
+    [
+        ("live_video_editing", 6000, 144, 0, "causal"),
+        ("reference_guided_editing", 6000, 144, 0, "causal"),
+        ("reference_guided_editing", 6041, 145, 0, "nearest"),
+        ("proxy_video_rendering", 6000, 144, 24, "causal"),
+    ],
+)
+def test_video_edits_pad_only_the_model_input(tmp_path, task, duration_ms, frames, offset, alignment):
+    source, output = tmp_path / "source.mp4", tmp_path / "edit.mp4"
+    pixels = np.zeros((frames + offset, 32, 32, 3), dtype=np.uint8)
+    pixels[-1] = 255
+    write_av_mp4(source, pixels)
+    pictures = ()
+    if task == "reference_guided_editing":
+        pictures = (tmp_path / "jacket.png",)
+        Image.new("RGB", (32, 32)).save(pictures[0])
+
+    checkpoint = Checkpoint.read(Path(__file__).resolve().parents[1] / "checkpoints/GWM-Elysium-v1")
+    engine = SimpleNamespace(
+        checkpoint=checkpoint, options=SamplingOptions(), config=SimpleNamespace(data_processing={}), receipt={}
+    )
+    record = prepare(
+        CoreRequest(task, "Make the jacket blue.", pictures=pictures, video=source),
+        output,
+        duration_ms=duration_ms,
+        alignment=alignment,
+        events=(Cue("light", 1000, "The light turns green."),),
+        width=32,
+        height=32,
+    )
+    record["start_time"] = offset / 24
+    job = requests.Request.prepare(record, None, output, engine)
+    batch = job.load({})
+    video = batch["control_pixel_values" if job.task.motion_control else "source_video_pixels"]
+    assert job.output_frames == frames and len(video) == 158
+    assert batch["event_segments"][1][2] == (34 if alignment == "causal" else 17)
+    assert video[frames - 2].max() < 8 and video[frames - 1].min() > 245
+    assert np.all(video[frames:] == video[frames - 1])
+
+    # Use the source as the decoded picture to exercise the real MP4 writer on CPU.
+    waveform = None
+    if job.task.audio:
+        layout = SimpleNamespace(audio_chunk_bounds=[0, 255], audio_latents=255, audio_rows=torch.arange(510))
+        waveform = decode_ar_soundtrack(SilentDecoder(), layout, torch.zeros(510, 2), job.output_frames, "cpu")
+    job.publish(torch.empty(1, 1, 45), [video[:153]], waveform, 32000, {})
+    with av.open(str(output)) as result:
+        assert result.streams.video[0].frames == frames
+        if job.task.audio:
+            assert result.streams.audio[0].duration == round(frames * 32000 / 24)
 
 
 def test_offline_and_released_event_clocks(tmp_path):

@@ -1,13 +1,29 @@
 """Aligned source windows and shared H.264/AAC output for batch and live inference."""
 
 from fractions import Fraction
+from math import lcm
 from pathlib import Path
 
 import av
 import numpy as np
 import torch
 
+from gwm_elysium.pipeline.constants import MINIMAX_H3_FPS as VIDEO_FPS
+
 AUDIO_SAMPLE_RATE = 32000
+
+
+def pad_video_tail(frames: list[np.ndarray] | np.ndarray, length: int) -> np.ndarray:
+    """Fill the last model input block by holding the final source frame."""
+    padded = np.empty((length, *frames[0].shape), dtype=frames[0].dtype)
+    padded[: len(frames)] = frames
+    padded[len(frames) :] = frames[-1]
+    return padded
+
+
+def target_total_audio_samples(frames: int, fps: int = VIDEO_FPS, sr: int = AUDIO_SAMPLE_RATE) -> int:
+    """Round the absolute timestamp so that successive chunks never accumulate drift."""
+    return round(frames * sr / fps)
 
 
 def read_video(path, start, frames, *, frame_transform=None):
@@ -104,7 +120,11 @@ def save_video(chunks, path, shape, *, audio=None, sample_rate=AUDIO_SAMPLE_RATE
         raise ValueError("Expected a nonempty floating-point [2, samples] stereo soundtrack")
     path.parent.mkdir(parents=True, exist_ok=True)
     frame_count, height, width = shape
-    with av.open(str(path), "w") as container:
+    # The default millisecond timebase rounds AAC tails that end between milliseconds.
+    options = {}
+    if audio is not None and frame_count * 1000 % VIDEO_FPS:
+        options["movie_timescale"] = str(lcm(VIDEO_FPS, sample_rate))
+    with av.open(str(path), "w", options=options) as container:
         video_stream = add_h264_stream(container, width, height)
         soundtrack = (add_stereo_track(container, sample_rate), audio) if audio is not None else None
         written = 0

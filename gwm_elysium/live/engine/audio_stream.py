@@ -9,10 +9,10 @@ import numpy as np
 import torch
 
 from gwm_elysium.core.ar.temporal_geometry import H3_PIXEL_FRAMES_PER_CODEC_CHUNK as CHUNK_PIXEL_FRAMES
-from gwm_elysium.core.media_io import AUDIO_SAMPLE_RATE
+from gwm_elysium.core.media_io import AUDIO_SAMPLE_RATE, VIDEO_FPS, target_total_audio_samples
 
 from .fragments import FragmentBuffer
-from .recording import VIDEO_FPS, AVTracks, target_total_audio_samples
+from .recording import AVTracks
 
 AUDIO_CHANNELS = 2
 AUDIO_LATENTS_PER_SECOND = 40

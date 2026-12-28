@@ -153,8 +153,9 @@ class Timeline:
         }
         if events:
             record.update(events=events, event_chunk_latent_frames=chunk_latents)
-        if self.alignment == "nearest":
-            # Offline replay may end between decoder blocks.
+        # A source or control video only needs to cover the requested time, not the codec padding.
+        task = TASKS.get(record["task_id"])
+        if self.alignment == "nearest" or (task and task.conditions.video_role):
             record["output_frames"] = _ceil_div(self.duration_ms * FPS, 1000)
         return record, refs
 

@@ -37,11 +37,11 @@ The harness aligns each cue to the first chunk boundary at or after its release.
 
 - **Opening.** Cues at 0 ms merge into raw text or a three-section local edit. For six-section specifications, include these cues before planning.
 - **Simultaneous cues.** The harness combines cues in input order and keeps the last command per named channel in each chunk. The trace retains every cue.
-- **Replay.** The harness preserves the supplied text and whitespace. The studio request budgets 158 input frames (17 × 9 + 5) and decodes 153 frames. Source videos must cover the input budget. Trim to the trace duration for exact playback length.
+- **Video input.** A six-second edit needs 144 source or control frames at 24 fps. The renderer repeats the last frame to fill its 158-frame input and trims the output to 144 frames, including the matching audio when present.
 
-For [offline generation](../README.md#timed-prompts), choose how to align cues.
+For [offline generation](../README.md#timed-prompts), alignment controls when each edit starts. With video input, both modes preserve the requested duration.
 
-| `generate` option | First eligible boundary for a 1,000 ms cue | Output for `--duration-ms 6000` |
+| `generate` option | First eligible boundary for a 1,000 ms cue | Output without video input for `--duration-ms 6000` |
 | --- | --- | --- |
 | `--alignment causal` (default) | Frame 34, at 1.417 s | 153 frames, covering the final chunk |
 | `--alignment nearest` | Frame 17, at 0.708 s | 144 frames, trimmed to 6 s |

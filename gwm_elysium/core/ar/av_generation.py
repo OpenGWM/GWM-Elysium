@@ -2,7 +2,7 @@
 
 import torch
 
-from gwm_elysium.pipeline.constants import MINIMAX_H3_FPS
+from gwm_elysium.core.media_io import target_total_audio_samples
 from gwm_elysium.pipeline.latents import unpack_audio_tokens
 
 
@@ -29,5 +29,5 @@ def decode_ar_soundtrack(audio_vae, layout, rows, pixel_frames, device, *, resid
     finally:
         if not resident:
             audio_vae.to("cpu")
-    count = round(pixel_frames / MINIMAX_H3_FPS * audio_vae.config.sampling_rate)
+    count = target_total_audio_samples(pixel_frames, sr=audio_vae.config.sampling_rate)
     return waveform[:, :count]
