@@ -26,11 +26,7 @@ for Real-Time Omni Streaming Interaction</strong><br/><sub><strong>SII-OpenGWM E
 
 <a id="overview-video"></a>
 
-<p align="center">
-  <a href="https://opengwm.github.io/GWM-Elysium-v1/#overview-film" title="Watch the GWM-Elysium-v1 Overview Film">
-    <img src="assets/overview_video_poster.jpg" width="100%" alt="Watch GWM-Elysium-v1 Overview Film (02:14)" />
-  </a>
-</p>
+https://github.com/user-attachments/assets/eaa270ba-8ff3-4948-85c3-db3a6d679304
 
 <p align="center">
   ⛵ <strong>GWM-Elysium-v1</strong> generates video and stereo audio as you interact&nbsp;with&nbsp;a&nbsp;scene.<br/>
