@@ -27,17 +27,24 @@
 
 https://github.com/user-attachments/assets/fca3a170-6c67-404e-84af-87ab0804f604
 
-⛵ **GWM-Elysium-v1** generates video and stereo audio as you interact with a scene. Start with a paper boat on a dark desk. A second later, **switch on the lamp**. Then **move the camera closer**. Each instruction changes what happens next while the frames you have already seen stay in place.
-
-🚀 **The four-step inference code is available.** Try the [paper boat example on CPU](#quick-start), [edit a live camera feed](#live-demo), or [render a talking portrait](docs/avatar.md).
-
-📦 Video generation requires the [base model and adapter](#models).
+<p align="center">
+  ⛵ <strong>GWM-Elysium-v1</strong> generates video and stereo audio as you interact&nbsp;with&nbsp;a&nbsp;scene.<br/>
+  Start with a paper boat on a dark desk. A&nbsp;second&nbsp;later, <strong>switch&nbsp;on&nbsp;the&nbsp;lamp</strong>. Then&nbsp;<strong>move&nbsp;the&nbsp;camera&nbsp;closer</strong>.<br/>
+  Each instruction changes what happens next while the frames you have already seen stay&nbsp;in&nbsp;place.
+</p>
 
 <p align="center">
-  <a href="https://opengwm.github.io/GWM-Elysium-v1/#demos"><strong>Explore 60+ demos ↗</strong></a>
-  &nbsp; · &nbsp; <a href="#tasks">Tasks</a>
-  &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
-  &nbsp; · &nbsp; <a href="#reference">Documentation</a>
+  🚀 <strong>The four-step inference code&nbsp;is&nbsp;available.</strong><br/>
+  Try the <a href="#quick-start">paper&nbsp;boat&nbsp;example&nbsp;on&nbsp;CPU</a>, <a href="#live-demo">edit&nbsp;a&nbsp;live&nbsp;camera&nbsp;feed</a>, or&nbsp;<a href="docs/avatar.md">render&nbsp;a&nbsp;talking&nbsp;portrait</a>.
+</p>
+
+<p align="center">
+  📦 Video generation requires the <a href="#models">base&nbsp;model&nbsp;and&nbsp;adapter</a>.
+</p>
+
+<p align="center">
+  <a href="https://opengwm.github.io/GWM-Elysium-v1/#demos">🎬&nbsp;<strong>Explore&nbsp;60+&nbsp;demos&nbsp;↗︎</strong></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="#tasks">🎯&nbsp;<strong>Tasks</strong></a>&nbsp;&nbsp;
+  &nbsp;&nbsp;<a href="#quick-start">⚡&nbsp;<strong>Quick&nbsp;start</strong></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="#reference">📚&nbsp;<strong>Documentation</strong></a>
 </p>
 
 <a id="news"></a>
