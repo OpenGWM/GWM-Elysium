@@ -2,25 +2,36 @@
 
 <img src="assets/gwm-elysium-v1-title.png" width="100%" alt="GWM-Elysium-v1" />
 
-# GWM-Elysium-v1: An Agent-Driven Real-Time Streaming Interactive World Model
+<p align="center"><a id="gwm-elysium-v1-an-agent-driven-real-time-streaming-interactive-world-model"></a><strong>GWM-Elysium-v1: An Agent-Driven Real-Time Streaming Interactive World Model</strong><br/><sub><strong>SII-GWM Team</strong> · Shanghai Innovation Institute</sub></p>
 
-**SII-GWM Team** · Shanghai Innovation Institute
-
-[![Project Page](https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/)
-[![Demos](https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/#demos)
-[![Hugging Face](https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/OpenGWM/GWM-Elysium-v1)
-[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/badge/Code-Apache_2.0-35465C)](LICENSE)
+[![Project Page](https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/) [![Demos](https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/#demos) [![Hugging Face](https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/OpenGWM/GWM-Elysium-v1) [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)&nbsp;[![License](https://img.shields.io/badge/Code-Apache_2.0-35465C)](LICENSE)
 
 </div>
 
-**GWM-Elysium-v1** generates video and stereo audio as you interact with a scene. Start with a paper boat on a dark desk. A second later, switch on the lamp. Then move the camera closer. Each instruction changes what happens next while the frames you have already seen stay in place.
+**GWM-Elysium-v1** is an agent-driven general world model for next-generation interactive media. Built on a unified <a href="#architecture"><img src="assets/gwm-planner-renderer.svg" alt="Omni Planner–Renderer" height="20" align="center" /></a> architecture, it interprets text, images, video, audio, and 3D proxies or 3DGS to transform evolving interaction signals into continuous audiovisual streams. It unifies **seven diverse generation and interaction tasks** within a single model, delivering <a href="#overview-video"><img src="assets/gwm-video.svg" alt="real-time 720p video" height="20" align="center" /></a> with <a href="#overview-video"><img src="assets/gwm-audio.svg" alt="synchronized audio" height="20" align="center" /></a>.
 
-🚀 **The four-step inference code is available.** Try the [paper boat example on CPU](#quick-start), [edit a live camera feed](#live-demo), or [render a talking portrait](docs/avatar.md). Video generation requires the [base model and adapter](#models).
+<a href="#tasks">
+  <picture>
+    <source media="(max-width: 700px)" srcset="assets/gwm-highlights-mobile.svg">
+    <img src="assets/gwm-highlights.svg" width="100%" alt="Seven tasks: T2VA, TI2VA, live editing, reference-guided generation and editing, conversational avatars, spatial video rendering and proxy video rendering. Agent-Driven: Omni Planner with intent, state and memory. Unified: one Omni Renderer for all seven tasks. 4-Step Causal: real-time chunk-wise streaming. Joint Audio-Video: synchronized 720p video and stereo audio." />
+  </picture>
+</a>
+
+<p align="center">
+  <a href="assets/teaser_gwm.pdf" title="Open the full-resolution teaser (PDF)">
+    <img src="assets/teaser_gwm.jpg" width="100%" alt="GWM-Elysium-v1 teaser showing live video edits, conversational avatars, spatial exploration, proxy rendering and reference-guided generation. Open the full-resolution PDF." />
+  </a>
+</p>
 
 <a id="overview-video"></a>
 
 https://github.com/user-attachments/assets/fca3a170-6c67-404e-84af-87ab0804f604
+
+⛵ **GWM-Elysium-v1** generates video and stereo audio as you interact with a scene. Start with a paper boat on a dark desk. A second later, **switch on the lamp**. Then **move the camera closer**. Each instruction changes what happens next while the frames you have already seen stay in place.
+
+🚀 **The four-step inference code is available.** Try the [paper boat example on CPU](#quick-start), [edit a live camera feed](#live-demo), or [render a talking portrait](docs/avatar.md).
+
+📦 Video generation requires the [base model and adapter](#models).
 
 <p align="center">
   <a href="https://opengwm.github.io/GWM-Elysium-v1/#demos"><strong>Explore 60+ demos ↗</strong></a>

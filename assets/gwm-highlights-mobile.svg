@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="343" viewBox="0 0 408 343" role="img" aria-labelledby="title description">
+  <title id="title">GWM-Elysium-v1 · Seven tasks, one streaming model</title>
+  <desc id="description">An agent tracks intent, state and memory. A shared renderer generates 720p video and synchronized stereo audio in four causal steps per chunk.</desc>
+  <defs>
+    <linearGradient id="ocean" x1="0" x2="1" y1="0" y2="0">
+      <stop class="blue" offset="0"/>
+      <stop class="cyan" offset=".5"/>
+      <stop class="green" offset="1"/>
+    </linearGradient>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+      .blue { stop-color: #1557C2; }
+      .cyan { stop-color: #007391; }
+      .green { stop-color: #007954; }
+      .task { fill: #253850; font-weight: 500; }
+      .number { fill: #1268B5; font-weight: 700; }
+      .even { fill: #007D6D; }
+      .pill { fill: #F8FAFD; stroke: #D7E3EB; }
+      .card { fill: #F4F9FC; stroke: #D7E6EE; }
+      .title { fill: url(#ocean); font-weight: 700; letter-spacing: -.35px; }
+      .body { fill: #31465B; }
+      .icon { fill: none; stroke: #008595; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+      @media (prefers-color-scheme: dark) {
+        .blue { stop-color: #79ADFF; }
+        .cyan { stop-color: #44DEEA; }
+        .green { stop-color: #4DE2A6; }
+        .task { fill: #E6EDF3; }
+        .number { fill: #77B9FF; }
+        .even { fill: #51DAC3; }
+        .pill { fill: #111A25; stroke: #314155; }
+        .card { fill: #101D29; stroke: #244052; }
+        .body { fill: #C1D0DE; }
+        .icon { stroke: #55DFD0; }
+      }
+    </style>
+  </defs>
+  <g transform="translate(60 2)" font-size="14">
+    <rect class="pill" width="80" height="27" rx="13.5"/>
+    <text class="number" x="10" y="18">01</text>
+    <text class="task" x="35" y="18">T2VA</text>
+  </g>
+  <g transform="translate(146 2)" font-size="14">
+    <rect class="pill" width="88" height="27" rx="13.5"/>
+    <text class="number even" x="10" y="18">02</text>
+    <text class="task" x="35" y="18">TI2VA</text>
+  </g>
+  <g transform="translate(240 2)" font-size="14">
+    <rect class="pill" width="108" height="27" rx="13.5"/>
+    <text class="number" x="10" y="18">03</text>
+    <text class="task" x="35" y="18">Live Edit</text>
+  </g>
+  <g transform="translate(9 35)" font-size="14">
+    <rect class="pill" width="189" height="27" rx="13.5"/>
+    <text class="number even" x="10" y="18">04</text>
+    <text class="task" x="35" y="18">Reference Gen &amp; Edit</text>
+  </g>
+  <g transform="translate(204 35)" font-size="14">
+    <rect class="pill" width="195" height="27" rx="13.5"/>
+    <text class="number" x="10" y="18">05</text>
+    <text class="task" x="35" y="18">Conversational Avatar</text>
+  </g>
+  <g transform="translate(4 68)" font-size="14">
+    <rect class="pill" width="201" height="27" rx="13.5"/>
+    <text class="number even" x="10" y="18">06</text>
+    <text class="task" x="35" y="18">Spatial Video Rendering</text>
+  </g>
+  <g transform="translate(211 68)" font-size="14">
+    <rect class="pill" width="193" height="27" rx="13.5"/>
+    <text class="number" x="10" y="18">07</text>
+    <text class="task" x="35" y="18">Proxy Video Rendering</text>
+  </g>
+  <g transform="translate(2 108)">
+    <rect class="card" width="197" height="111" rx="14"/>
+    <g class="icon" transform="translate(14 18) scale(0.81)"><circle cx="12" cy="5" r="2.8"/><circle cx="5" cy="18" r="2.8"/><circle cx="19" cy="18" r="2.8"/><path d="M10.5 7.5 6.3 15.4M13.5 7.5l4.2 7.9M8 18h8"/></g>
+    <text class="title" x="40" y="34" font-size="18">Agent-Driven</text>
+    <text class="body" x="14" y="65" font-size="15" font-weight="600">Omni Planner</text>
+    <text class="body" x="14" y="87" font-size="14">Intent · State · Memory</text>
+  </g>
+  <g transform="translate(209 108)">
+    <rect class="card" width="197" height="111" rx="14"/>
+    <g class="icon" transform="translate(14 18) scale(0.81)"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></g>
+    <text class="title" x="40" y="34" font-size="18">Unified</text>
+    <text class="body" x="14" y="65" font-size="15" font-weight="600">Omni Renderer</text>
+    <text class="body" x="14" y="87" font-size="14">7 tasks in one model</text>
+  </g>
+  <g transform="translate(2 229)">
+    <rect class="card" width="197" height="111" rx="14"/>
+    <g class="icon" transform="translate(14 18) scale(0.81)"><path d="M3 16V8m5 11V5m5 16V3m5 14V7m4 7v-4"/></g>
+    <text class="title" x="40" y="34" font-size="18">4-Step Causal</text>
+    <text class="body" x="14" y="65" font-size="15" font-weight="600">Real-time streaming</text>
+    <text class="body" x="14" y="87" font-size="14">One chunk at a time</text>
+  </g>
+  <g transform="translate(209 229)">
+    <rect class="card" width="197" height="111" rx="14"/>
+    <g class="icon" transform="translate(14 18) scale(0.81)"><rect x="1.5" y="4.5" width="21" height="15" rx="3.5"/><path d="M6.3 10.6v2.8m3.8-6v9.2m3.8-7.5v5.8m3.8-4.3v2.8"/></g>
+    <text class="title" x="40" y="34" font-size="18">Joint Audio-Video</text>
+    <text class="body" x="14" y="65" font-size="15" font-weight="600">720p video</text>
+    <text class="body" x="14" y="87" font-size="14">Synchronized stereo audio</text>
+  </g>
+</svg>
