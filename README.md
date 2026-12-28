@@ -25,7 +25,13 @@
 
 <a id="overview-video"></a>
 
-https://github.com/user-attachments/assets/fca3a170-6c67-404e-84af-87ab0804f604
+<p align="center">
+  <a href="https://opengwm.github.io/GWM-Elysium-v1/#overview-film" title="Watch the GWM-Elysium-v1 Overview Film">
+    <img src="assets/overview_video_poster.jpg" width="100%" alt="Watch GWM-Elysium-v1 Overview Film (02:14)" />
+  </a>
+  <br/>
+  <sub><a href="https://opengwm.github.io/GWM-Elysium-v1/#overview-film">▶ Watch on Project Page (720p with audio)</a> · <a href="https://opengwm.github.io/GWM-Elysium-v1/media/clips/overview_intro_film.mp4">Direct MP4 (720p)</a></sub>
+</p>
 
 <p align="center">
   ⛵ <strong>GWM-Elysium-v1</strong> generates video and stereo audio as you interact&nbsp;with&nbsp;a&nbsp;scene.<br/>

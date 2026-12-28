@@ -1,87 +1,182 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="218" viewBox="0 0 1160 218" role="img" aria-label="GWM-Elysium-v1 Four-Stage Progressive Training Pipeline">
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="310" viewBox="0 0 1160 310" role="img" aria-label="Four-Stage Progressive Training Pipeline">
   <style>
     text {
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-    .mono {
-      font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
     }
     @keyframes dashFlow {
       from { stroke-dashoffset: 28; }
       to { stroke-dashoffset: 0; }
     }
-    .flow-line {
-      stroke-dasharray: 6 8;
-      animation: dashFlow 1.2s linear infinite;
-    }
     .flow-line-slow {
       stroke-dasharray: 5 7;
-      animation: dashFlow 2.1s linear infinite;
+      animation: dashFlow 2.2s linear infinite;
     }
   </style>
-
   <defs>
-    <marker id="arrTealTr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2DD4BF"/>
+    <marker id="arrStepTr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+    <marker id="arrTealSm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E" />
     </marker>
     <marker id="arrPurpleTr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A78BFA"/>
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6D28D9" />
     </marker>
-    <linearGradient id="dmdGradTr" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#18132A"/>
-      <stop offset="100%" stop-color="#0F1824"/>
+    <linearGradient id="ditBlockGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1D4ED8" />
+      <stop offset="100%" stop-color="#0284C7" />
     </linearGradient>
   </defs>
 
-  <rect x="0" y="0" width="1160" height="218" rx="14" fill="#0C0E14" stroke="#27272A" stroke-width="1"/>
+  <!-- Crisp White Background -->
+  <rect x="0" y="0" width="1160" height="310" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
 
-  <path d="M 338 96 L 338 42 L 1018 42 L 1018 90" fill="none" stroke="#A78BFA" stroke-width="1.8" stroke-dasharray="5 7" class="flow-line-slow" marker-end="url(#arrPurpleTr)"/>
-  <rect x="536" y="27" width="286" height="28" rx="14" fill="#1A1530" stroke="#7564A6" stroke-width="1"/>
-  <text x="679" y="45" text-anchor="middle" fill="#EEE8F6" font-size="11.5" font-weight="600">Teacher: Multitask Foundation Model</text>
+  <!-- Overhead Purple Supervision Arc: Stage 01 -> Stage 04 -->
+  <circle cx="146" cy="64" r="4" fill="#6D28D9" />
+  <path d="M 146 60 L 146 28 L 348 28" fill="none" stroke="#6D28D9" stroke-width="1.9" stroke-dasharray="5 7" class="flow-line-slow" />
+  <path d="M 812 28 L 1013 28 L 1013 58" fill="none" stroke="#6D28D9" stroke-width="1.9" stroke-dasharray="5 7" class="flow-line-slow" marker-end="url(#arrPurpleTr)" />
+  <rect x="352" y="13" width="456" height="30" rx="15" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1.1" />
+  <text x="580" y="33" text-anchor="middle" fill="#6D28D9" font-size="13" font-weight="700">Frozen bidirectional teacher for both rollout horizons</text>
 
+  <!-- STAGE 01 -->
   <g>
-    <rect x="18" y="96" width="160" height="100" rx="12" fill="#141824" stroke="#4C8DF6" stroke-opacity="0.55" stroke-width="1.2"/>
-    <text x="98" y="122" text-anchor="middle" fill="#94A3B8" font-size="10" class="mono">Base Backbone</text>
-    <text x="98" y="146" text-anchor="middle" fill="#F4F4F5" font-size="13.5" font-weight="600">Bidirectional</text>
-    <text x="98" y="167" text-anchor="middle" fill="#F4F4F5" font-size="13.5" font-weight="600">Model</text>
+    <rect x="16" y="68" width="260" height="226" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" />
+    <path d="M 28 68 L 264 68" stroke="#1D4ED8" stroke-width="3.2" stroke-linecap="round" />
+    <text x="30" y="114" fill="#1D4ED8" font-size="26" font-weight="800">01</text>
+    <text x="72" y="102" fill="#0F172A" font-size="14" font-weight="700">Multitask foundation</text>
+    <text x="72" y="120" fill="#0F172A" font-size="14" font-weight="700">training</text>
+
+    <g>
+      <rect x="30" y="144" width="20" height="6.5" rx="2" fill="#2563EB" />
+      <path d="M 50 147.2 C 92 147.2, 118 168, 162 170" fill="none" stroke="#2563EB" stroke-width="2.1" />
+      <rect x="30" y="154" width="20" height="6.5" rx="2" fill="#0284C7" />
+      <path d="M 50 157.2 C 92 157.2, 118 173, 162 174" fill="none" stroke="#0284C7" stroke-width="2.1" />
+      <rect x="30" y="164" width="20" height="6.5" rx="2" fill="#0D9488" />
+      <path d="M 50 167.2 C 92 167.2, 118 178, 162 178" fill="none" stroke="#0D9488" stroke-width="2.1" />
+      <rect x="30" y="174" width="20" height="6.5" rx="2" fill="#16A34A" />
+      <path d="M 50 177.2 C 92 177.2, 118 182, 162 182" fill="none" stroke="#16A34A" stroke-width="2.1" />
+      <rect x="30" y="184" width="20" height="6.5" rx="2" fill="#7C3AED" />
+      <path d="M 50 187.2 C 92 187.2, 118 186, 162 186" fill="none" stroke="#7C3AED" stroke-width="2.1" />
+      <rect x="30" y="194" width="20" height="6.5" rx="2" fill="#DB2777" />
+      <path d="M 50 197.2 C 92 197.2, 118 190, 162 190" fill="none" stroke="#DB2777" stroke-width="2.1" />
+      <rect x="30" y="204" width="20" height="6.5" rx="2" fill="#EA580C" />
+      <path d="M 50 207.2 C 92 207.2, 118 194, 162 194" fill="none" stroke="#EA580C" stroke-width="2.1" />
+
+      <rect x="174" y="148" width="76" height="54" rx="8" fill="#DBEAFE" stroke="#93C5FD" />
+      <rect x="168" y="153" width="76" height="54" rx="8" fill="#BFDBFE" stroke="#60A5FA" />
+      <rect x="162" y="158" width="76" height="54" rx="8" fill="url(#ditBlockGrad)" stroke="#1D4ED8" />
+      <text x="200" y="191" text-anchor="middle" fill="#FFFFFF" font-size="19" font-weight="800">DiT</text>
+    </g>
+
+    <text x="146" y="253" text-anchor="middle" fill="#1E293B" font-size="12.5" font-weight="600">Train one backbone</text>
+    <text x="146" y="272" text-anchor="middle" fill="#475569" font-size="12.5" font-weight="500">on all seven tasks</text>
   </g>
 
-  <line x1="178" y1="146" x2="242" y2="146" stroke="#2DD4BF" stroke-width="1.8" stroke-dasharray="6 8" class="flow-line" marker-end="url(#arrTealTr)"/>
-  <text x="210" y="122" text-anchor="middle" fill="#2DD4BF" font-size="9.5" class="mono">Multitask</text>
-  <text x="210" y="135" text-anchor="middle" fill="#2DD4BF" font-size="9.5" class="mono">Training</text>
+  <line x1="280" y1="184" x2="299" y2="184" stroke="#334155" stroke-width="1.8" marker-end="url(#arrStepTr)" />
 
+  <!-- STAGE 02 -->
   <g>
-    <rect x="248" y="96" width="182" height="100" rx="12" fill="#121A2C" stroke="#0A55BD" stroke-width="1.4"/>
-    <text x="339" y="122" text-anchor="middle" fill="#60A5FA" font-size="10" class="mono">Stage 1 &#183; Teacher</text>
-    <text x="339" y="146" text-anchor="middle" fill="#DCE8F8" font-size="13" font-weight="600">Multitask Foundation</text>
-    <text x="339" y="167" text-anchor="middle" fill="#DCE8F8" font-size="13" font-weight="600">Model</text>
+    <rect x="305" y="68" width="260" height="226" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" />
+    <path d="M 317 68 L 553 68" stroke="#0F766E" stroke-width="3.2" stroke-linecap="round" />
+    <text x="319" y="114" fill="#0F766E" font-size="26" font-weight="800">02</text>
+    <text x="361" y="102" fill="#0F172A" font-size="14" font-weight="700">Chunk-wise causal</text>
+    <text x="361" y="120" fill="#0F172A" font-size="14" font-weight="700">teacher forcing</text>
+
+    <g>
+      <rect x="319" y="156" width="38" height="52" rx="6" fill="#F1F5F9" stroke="#94A3B8" />
+      <path d="M 322 156 L 354 156" stroke="#475569" stroke-width="2.6" stroke-linecap="round" />
+      <text x="338" y="188" text-anchor="middle" fill="#1E293B" font-family="Georgia, serif" font-style="italic" font-size="16" font-weight="700">H<tspan dy="3" font-size="10.5" font-style="normal">1</tspan></text>
+
+      <rect x="362" y="156" width="38" height="52" rx="6" fill="#F1F5F9" stroke="#94A3B8" />
+      <path d="M 365 156 L 397 156" stroke="#475569" stroke-width="2.6" stroke-linecap="round" />
+      <text x="381" y="188" text-anchor="middle" fill="#1E293B" font-family="Georgia, serif" font-style="italic" font-size="16" font-weight="700">H<tspan dy="3" font-size="10.5" font-style="normal">2</tspan></text>
+
+      <rect x="405" y="156" width="38" height="52" rx="6" fill="#F1F5F9" stroke="#94A3B8" />
+      <path d="M 408 156 L 440 156" stroke="#475569" stroke-width="2.6" stroke-linecap="round" />
+      <text x="424" y="188" text-anchor="middle" fill="#1E293B" font-family="Georgia, serif" font-style="italic" font-size="16" font-weight="700">H<tspan dy="3" font-size="10.5" font-style="normal">3</tspan></text>
+
+      <line x1="449" y1="182" x2="473" y2="182" stroke="#0F766E" stroke-width="2" marker-end="url(#arrTealSm)" />
+
+      <rect x="479" y="156" width="34" height="52" rx="6" fill="#FFF7ED" stroke="#FB923C" />
+      <path d="M 482 156 L 510 156" stroke="#EA580C" stroke-width="2.6" stroke-linecap="round" />
+      <text x="496" y="188" text-anchor="middle" fill="#C2410C" font-family="Georgia, serif" font-style="italic" font-size="16" font-weight="700">v<tspan dy="3" font-size="10.5" font-style="normal">4</tspan></text>
+
+      <rect x="517" y="156" width="34" height="52" rx="6" fill="#FFF1F2" stroke="#FB7185" />
+      <path d="M 520 156 L 548 156" stroke="#E11D48" stroke-width="2.6" stroke-linecap="round" />
+      <text x="534" y="188" text-anchor="middle" fill="#BE123C" font-family="Georgia, serif" font-style="italic" font-size="16" font-weight="700">a<tspan dy="3" font-size="10.5" font-style="normal">4</tspan></text>
+    </g>
+
+    <text x="435" y="253" text-anchor="middle" fill="#1E293B" font-size="12.5" font-weight="600">Predict the next chunk</text>
+    <text x="435" y="272" text-anchor="middle" fill="#475569" font-size="12.5" font-weight="500">from clean AV history</text>
   </g>
 
-  <line x1="430" y1="146" x2="474" y2="146" stroke="#2DD4BF" stroke-width="1.8" stroke-dasharray="6 8" class="flow-line" marker-end="url(#arrTealTr)"/>
-  <text x="452" y="135" text-anchor="middle" fill="#94A3B8" font-size="9.5" class="mono">Init</text>
+  <line x1="569" y1="184" x2="588" y2="184" stroke="#334155" stroke-width="1.8" marker-end="url(#arrStepTr)" />
 
+  <!-- STAGE 03 -->
   <g>
-    <rect x="480" y="96" width="192" height="100" rx="12" fill="#0F1B1D" stroke="#087D72" stroke-opacity="0.85" stroke-width="1.3"/>
-    <text x="576" y="122" text-anchor="middle" fill="#2DD4BF" font-size="10" class="mono">Stage 2</text>
-    <text x="576" y="146" text-anchor="middle" fill="#DDF2EC" font-size="13" font-weight="600">Chunk-wise Causal</text>
-    <text x="576" y="167" text-anchor="middle" fill="#DDF2EC" font-size="13" font-weight="600">Teacher Forcing</text>
+    <rect x="594" y="68" width="260" height="226" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" />
+    <path d="M 606 68 L 842 68" stroke="#C2410C" stroke-width="3.2" stroke-linecap="round" />
+    <text x="608" y="114" fill="#C2410C" font-size="26" font-weight="800">03</text>
+    <text x="650" y="102" fill="#0F172A" font-size="14" font-weight="700">Multi-event</text>
+    <text x="650" y="120" fill="#0F172A" font-size="14" font-weight="700">interleaving</text>
+
+    <g>
+      <rect x="610" y="144" width="48" height="26" rx="4" fill="#F1F5F9" stroke="#CBD5E1" />
+      <text x="634" y="161" text-anchor="middle" fill="#64748B" font-size="13">&#8212;</text>
+
+      <line x1="664" y1="142" x2="664" y2="218" stroke="#6D28D9" stroke-width="1.8" />
+      <rect x="668" y="144" width="106" height="26" rx="4" fill="#F5F3FF" stroke="#C4B5FD" />
+      <polygon points="668,144 680,144 668,156" fill="#6D28D9" />
+      <text x="722" y="162" text-anchor="middle" fill="#6D28D9" font-family="Georgia, serif" font-style="italic" font-size="15" font-weight="700">E<tspan dy="3" font-size="10" font-style="normal">1</tspan></text>
+
+      <line x1="780" y1="142" x2="780" y2="218" stroke="#6D28D9" stroke-width="1.8" />
+      <rect x="784" y="144" width="54" height="26" rx="4" fill="#F5F3FF" stroke="#C4B5FD" />
+      <polygon points="784,144 796,144 784,156" fill="#6D28D9" />
+      <text x="812" y="162" text-anchor="middle" fill="#6D28D9" font-family="Georgia, serif" font-style="italic" font-size="15" font-weight="700">E<tspan dy="3" font-size="10" font-style="normal">2</tspan></text>
+
+      <rect x="611" y="176" width="7" height="17" rx="1.8" fill="#F59E0B" /><rect x="620" y="176" width="7" height="17" rx="1.8" fill="#F59E0B" /><rect x="629" y="176" width="7" height="17" rx="1.8" fill="#F59E0B" /><rect x="638" y="176" width="7" height="17" rx="1.8" fill="#F59E0B" /><rect x="647" y="176" width="7" height="17" rx="1.8" fill="#F59E0B" />
+      <rect x="671" y="176" width="7" height="17" rx="1.8" fill="#EA580C" /><rect x="680" y="176" width="7" height="17" rx="1.8" fill="#EA580C" /><rect x="689" y="176" width="7" height="17" rx="1.8" fill="#EA580C" /><rect x="698" y="176" width="7" height="17" rx="1.8" fill="#EA580C" /><rect x="707" y="176" width="7" height="17" rx="1.8" fill="#EA580C" />
+      <rect x="727" y="176" width="7" height="17" rx="1.8" fill="#EA580C" /><rect x="736" y="176" width="7" height="17" rx="1.8" fill="#EA580C" /><rect x="745" y="176" width="7" height="17" rx="1.8" fill="#EA580C" /><rect x="754" y="176" width="7" height="17" rx="1.8" fill="#EA580C" /><rect x="763" y="176" width="7" height="17" rx="1.8" fill="#EA580C" />
+      <rect x="787" y="176" width="7" height="17" rx="1.8" fill="#C2410C" /><rect x="796" y="176" width="7" height="17" rx="1.8" fill="#C2410C" /><rect x="805" y="176" width="7" height="17" rx="1.8" fill="#C2410C" /><rect x="814" y="176" width="7" height="17" rx="1.8" fill="#C2410C" /><rect x="823" y="176" width="7" height="17" rx="1.8" fill="#C2410C" />
+
+      <rect x="611.0" y="203.5" width="2.0" height="5" rx="1" fill="#E11D48" /><rect x="614.6" y="200.5" width="2.0" height="11" rx="1" fill="#E11D48" /><rect x="618.2" y="198.5" width="2.0" height="15" rx="1" fill="#E11D48" /><rect x="621.8" y="202.5" width="2.0" height="7" rx="1" fill="#E11D48" /><rect x="625.4" y="199.5" width="2.0" height="13" rx="1" fill="#E11D48" /><rect x="629.0" y="197.5" width="2.0" height="17" rx="1" fill="#E11D48" /><rect x="632.6" y="201.5" width="2.0" height="9" rx="1" fill="#E11D48" /><rect x="636.2" y="199.0" width="2.0" height="14" rx="1" fill="#E11D48" /><rect x="639.8" y="200.5" width="2.0" height="11" rx="1" fill="#E11D48" /><rect x="643.4" y="198.0" width="2.0" height="16" rx="1" fill="#E11D48" /><rect x="647.0" y="202.0" width="2.0" height="8" rx="1" fill="#E11D48" /><rect x="650.6" y="200.0" width="2.0" height="12" rx="1" fill="#E11D48" />
+      <rect x="671.0" y="203.5" width="2.0" height="5" rx="1" fill="#E11D48" /><rect x="674.6" y="200.5" width="2.0" height="11" rx="1" fill="#E11D48" /><rect x="678.2" y="198.5" width="2.0" height="15" rx="1" fill="#E11D48" /><rect x="681.8" y="202.5" width="2.0" height="7" rx="1" fill="#E11D48" /><rect x="685.4" y="199.5" width="2.0" height="13" rx="1" fill="#E11D48" /><rect x="689.0" y="197.5" width="2.0" height="17" rx="1" fill="#E11D48" /><rect x="692.6" y="201.5" width="2.0" height="9" rx="1" fill="#E11D48" /><rect x="696.2" y="199.0" width="2.0" height="14" rx="1" fill="#E11D48" /><rect x="699.8" y="200.5" width="2.0" height="11" rx="1" fill="#E11D48" /><rect x="703.4" y="198.0" width="2.0" height="16" rx="1" fill="#E11D48" /><rect x="707.0" y="202.0" width="2.0" height="8" rx="1" fill="#E11D48" /><rect x="710.6" y="200.0" width="2.0" height="12" rx="1" fill="#E11D48" />
+      <rect x="727.0" y="203.5" width="2.0" height="5" rx="1" fill="#E11D48" /><rect x="730.6" y="200.5" width="2.0" height="11" rx="1" fill="#E11D48" /><rect x="734.2" y="198.5" width="2.0" height="15" rx="1" fill="#E11D48" /><rect x="737.8" y="202.5" width="2.0" height="7" rx="1" fill="#E11D48" /><rect x="741.4" y="199.5" width="2.0" height="13" rx="1" fill="#E11D48" /><rect x="745.0" y="197.5" width="2.0" height="17" rx="1" fill="#E11D48" /><rect x="748.6" y="201.5" width="2.0" height="9" rx="1" fill="#E11D48" /><rect x="752.2" y="199.0" width="2.0" height="14" rx="1" fill="#E11D48" /><rect x="755.8" y="200.5" width="2.0" height="11" rx="1" fill="#E11D48" /><rect x="759.4" y="198.0" width="2.0" height="16" rx="1" fill="#E11D48" /><rect x="763.0" y="202.0" width="2.0" height="8" rx="1" fill="#E11D48" /><rect x="766.6" y="200.0" width="2.0" height="12" rx="1" fill="#E11D48" />
+      <rect x="787.0" y="203.5" width="2.0" height="5" rx="1" fill="#E11D48" /><rect x="790.6" y="200.5" width="2.0" height="11" rx="1" fill="#E11D48" /><rect x="794.2" y="198.5" width="2.0" height="15" rx="1" fill="#E11D48" /><rect x="797.8" y="202.5" width="2.0" height="7" rx="1" fill="#E11D48" /><rect x="801.4" y="199.5" width="2.0" height="13" rx="1" fill="#E11D48" /><rect x="805.0" y="197.5" width="2.0" height="17" rx="1" fill="#E11D48" /><rect x="808.6" y="201.5" width="2.0" height="9" rx="1" fill="#E11D48" /><rect x="812.2" y="199.0" width="2.0" height="14" rx="1" fill="#E11D48" /><rect x="815.8" y="200.5" width="2.0" height="11" rx="1" fill="#E11D48" /><rect x="819.4" y="198.0" width="2.0" height="16" rx="1" fill="#E11D48" /><rect x="823.0" y="202.0" width="2.0" height="8" rx="1" fill="#E11D48" /><rect x="826.6" y="200.0" width="2.0" height="12" rx="1" fill="#E11D48" />
+    </g>
+
+    <text x="724" y="253" text-anchor="middle" fill="#1E293B" font-size="12.5" font-weight="600">Follow new instructions</text>
+    <text x="724" y="272" text-anchor="middle" fill="#475569" font-size="12.5" font-weight="500">at chunk boundaries</text>
   </g>
 
-  <line x1="672" y1="146" x2="706" y2="146" stroke="#2DD4BF" stroke-width="1.8" stroke-dasharray="6 8" class="flow-line" marker-end="url(#arrTealTr)"/>
+  <line x1="858" y1="184" x2="877" y2="184" stroke="#334155" stroke-width="1.8" marker-end="url(#arrStepTr)" />
 
+  <!-- STAGE 04 -->
   <g>
-    <rect x="712" y="96" width="168" height="100" rx="12" fill="#0F1B1D" stroke="#087D72" stroke-opacity="0.85" stroke-width="1.3"/>
-    <text x="796" y="122" text-anchor="middle" fill="#2DD4BF" font-size="10" class="mono">Stage 3</text>
-    <text x="796" y="146" text-anchor="middle" fill="#DDF2EC" font-size="13" font-weight="600">Multi-event</text>
-    <text x="796" y="167" text-anchor="middle" fill="#DDF2EC" font-size="13" font-weight="600">Interleaving</text>
-  </g>
+    <rect x="883" y="68" width="260" height="226" rx="12" fill="#FAF5FF" stroke="#C4B5FD" stroke-width="1.3" />
+    <path d="M 895 68 L 1131 68" stroke="#6D28D9" stroke-width="3.2" stroke-linecap="round" />
+    <text x="897" y="114" fill="#6D28D9" font-size="26" font-weight="800">04</text>
+    <text x="939" y="102" fill="#0F172A" font-size="14" font-weight="700">Short- and long-horizon</text>
+    <text x="939" y="120" fill="#0F172A" font-size="14" font-weight="700">SGF via DMD</text>
 
-  <line x1="880" y1="146" x2="914" y2="146" stroke="#2DD4BF" stroke-width="1.8" stroke-dasharray="6 8" class="flow-line" marker-end="url(#arrTealTr)"/>
+    <g>
+      <rect x="896" y="152" width="48" height="58" rx="6" fill="#FFFFFF" stroke="#DDD6FE" />
+      <polyline points="900,180 902,163 904,199 906,161 908,197 910,165 912,201 914,162 916,195 918,167 920,200 922,160 924,196 926,166 928,198 930,164 932,197 934,168 936,195 938,165 940,188" fill="none" stroke="#8B5CF6" stroke-width="1.4" stroke-linejoin="round" />
+      <path d="M 948 176 L 952 181 L 948 186" fill="none" stroke="#64748B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 
-  <g>
-    <rect x="920" y="96" width="222" height="100" rx="12" fill="url(#dmdGradTr)" stroke="#A78BFA" stroke-width="1.5"/>
-    <text x="1031" y="122" text-anchor="middle" fill="#C4B5FD" font-size="10" class="mono">Stage 4 &#183; Few-Step Distill</text>
-    <text x="1031" y="146" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="600">Short- &amp; Long-horizon</text>
-    <text x="1031" y="167" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="600">SGF via DMD</text>
+      <rect x="956" y="152" width="48" height="58" rx="6" fill="#FFFFFF" stroke="#DDD6FE" />
+      <polyline points="960,182 963,167 966,184 969,165 972,188 975,176 978,195 981,182 984,200 987,183 990,196 993,173 996,182 1000,174" fill="none" stroke="#7C3AED" stroke-width="1.6" stroke-linejoin="round" />
+      <path d="M 1008 176 L 1012 181 L 1008 186" fill="none" stroke="#64748B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+
+      <rect x="1016" y="152" width="48" height="58" rx="6" fill="#FFFFFF" stroke="#C4B5FD" />
+      <polyline points="1020,182 1024,173 1027,168 1031,175 1035,171 1039,185 1043,196 1047,199 1051,192 1055,178 1060,175" fill="none" stroke="#6D28D9" stroke-width="1.8" stroke-linejoin="round" />
+      <path d="M 1068 176 L 1072 181 L 1068 186" fill="none" stroke="#64748B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+
+      <rect x="1076" y="152" width="48" height="58" rx="6" fill="#FFFFFF" stroke="#8B5CF6" />
+      <path d="M 1081 182 C 1087 162, 1094 162, 1100 182 C 1106 202, 1113 202, 1119 182" fill="none" stroke="#4C1D95" stroke-width="2.2" stroke-linecap="round" />
+    </g>
+
+    <text x="1013" y="253" text-anchor="middle" fill="#1E293B" font-size="12.5" font-weight="600">Denoise in four steps</text>
+    <text x="1013" y="272" text-anchor="middle" fill="#6D28D9" font-size="12.5" font-weight="600">using generated history</text>
   </g>
 </svg>
