@@ -94,6 +94,8 @@ All seven tasks take a text instruction. AV stands for audiovisual.
 
 Live editing and generation share [one planner](docs/rewriter.md#choose-a-task). Source-only edits use a local template. [Conversational avatars](docs/avatar.md) pair dialogue and gestures with a local scene template.
 
+https://github.com/user-attachments/assets/08a3185a-b583-4d4c-afc1-d5269eac6a5a
+
 <a id="models"></a>
 
 ## 📦 Model Releases
