@@ -179,7 +179,7 @@ Download the four-step LoRA adapter from either source into `$CKPT` alongside th
 **[Hugging Face](https://huggingface.co/OpenGWM/GWM-Elysium-v1)**
 
 ```bash
-hf download OpenGWM/GWM-Elysium-v1 lora_diffusion_pytorch_model.safetensors --local-dir "$CKPT"
+hf download OpenGWM/GWM-Elysium-v1 config.json lora_diffusion_pytorch_model.safetensors --local-dir "$CKPT"
 ```
 
 **[ModelScope](https://modelscope.cn/models/OpenGWM/GWM-Elysium)**
