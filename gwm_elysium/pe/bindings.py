@@ -59,8 +59,12 @@ def subject_claims(records, num_pictures, editing):
         if editing and op == "replacement":
             if not isinstance(target, str) or target.strip().casefold() in EMPTY_TARGETS:
                 raise ValueError(f"Provide a source_target for {sid}")
-        elif op not in ("identity_reference", "attribute_transfer") or target is not None:
-            raise ValueError(f"Invalid operation or target for {sid}")
+        elif op not in ("identity_reference", "attribute_transfer"):
+            raise ValueError(f"Use identity_reference or attribute_transfer for {sid}")
+        elif target is not None:
+            raise ValueError(
+                f"Set source_target to null for {sid} with operation {op}. Only replacement names a target."
+            )
 
         if not refs or not all(isinstance(ref, str) for ref in refs) or len(set(refs)) != len(refs):
             raise ValueError(f"Expected distinct picture labels for {sid}")

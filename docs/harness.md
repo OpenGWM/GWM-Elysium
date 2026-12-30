@@ -22,7 +22,7 @@ python -m gwm_elysium timeline examples/harness/studio.jsonl \
   --out runs/studio
 ```
 
-Choose a new output directory. The export writes `timeline.json` and `requests.jsonl`. After [setting up the weights](../README.md#prepare-the-weights), render the timeline locally.
+Choose a new output directory. The export writes `timeline.json` and `requests.jsonl`. After [setting up the weights](../README.md#prepare-the-weights) and [configuring PE](../README.md#configure-prompt-enhancement), render the timeline. The sampler enhances the opening and each released edit before rendering at 1344 × 768.
 
 ```bash
 gwm-elysium sample --checkpoint "$CKPT" --model-dir "$GWM_MODEL_ROOT" \

@@ -29,6 +29,8 @@ def test_preview_has_no_side_effects(tmp_path, monkeypatch, capsys):
     )
     record = json.loads(capsys.readouterr().out)
     assert record["text"] == "A boat." and record["task_id"] == "t2va_events"
+    assert (record["sample_width"], record["sample_height"]) == (1344, 768)
+    assert record["events"][0]["prompt"] == "The sail rises."
     assert record["sample_frames"] == 158 and record["events"][0]["at_seconds"] == 34 / 24
     assert not list(tmp_path.iterdir())
 
@@ -68,7 +70,7 @@ def test_multiref_timeline_uses_one_ordered_binding(tmp_path):
     for path in media:
         path.touch()
     request = CoreRequest("multi_va_edit", "Change the jacket.", pictures=tuple(media[1:]), video=media[0])
-    result = prepare(request, "clip.mp4", events=(Cue("edit", 1200, "The jacket turns blue."),))
+    result = prepare(request, "clip.mp4", pe="off", events=(Cue("edit", 1200, "The jacket turns blue."),))
     assert result["task_id"] == "multiref_va_edit_events"
     assert (result["sample_width"], result["sample_height"]) == (1344, 768)
     assert result["src_image_path"] == [str(path) for path in media[1:]]
@@ -131,6 +133,7 @@ def test_manifest_uses_the_same_sampler(tmp_path, monkeypatch, fast):
     checkpoint, options = run.call_args.args
     assert checkpoint.settings["train_mode"] == "sgf" and checkpoint.config["audio"]
     assert options.fast == fast and options.seed == 7
+    assert options.pe == "auto" and options.event_pe is None
     assert str(run.call_args.kwargs["requests"]) == "jobs.jsonl"
 
 
@@ -183,20 +186,22 @@ def test_video_timing_contract_checked_before_api(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="video_only"):
         prepare(request, "clip.mp4", checkpoint=Checkpoint.read(adapter(tmp_path, **saved)), pe="api", events=events)
     saved["qwen_chunk_presentation"] = "video_only"
-    record = prepare(request, "clip.mp4", checkpoint=Checkpoint.read(adapter(tmp_path, **saved)), events=events)
+    record = prepare(
+        request, "clip.mp4", checkpoint=Checkpoint.read(adapter(tmp_path, **saved)), events=events, pe="off"
+    )
     assert record["task_id"] == "general_v2v_events"
     assert (record["sample_width"], record["sample_height"]) == (1344, 768)
 
 
-def test_edit_size_does_not_replace_custom_canvases_or_generation_defaults(tmp_path):
+def test_offline_tasks_share_the_768p_canvas_and_allow_overrides(tmp_path):
     source = tmp_path / "input.mp4"
     source.touch()
     edit = CoreRequest("live_video_editing", "Make it rain.", video=source)
     custom = prepare(edit, "out.mp4", width=832, height=480)
     assert (custom["sample_width"], custom["sample_height"]) == (832, 480)
     for task in (CoreRequest("t2v", "Rain."), CoreRequest("proxy_video_rendering", "Rain.", video=source)):
-        generated = prepare(task, "out.mp4")
-        assert (generated["sample_width"], generated["sample_height"]) == (896, 512)
+        generated = prepare(task, "out.mp4", pe="off")
+        assert (generated["sample_width"], generated["sample_height"]) == (1344, 768)
 
 
 @pytest.mark.parametrize("field", ["audio_path", "src_audio_path"])

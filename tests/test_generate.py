@@ -158,6 +158,8 @@ def test_generate_inline_timed_clip(tmp_path, monkeypatch, audio):
         "A boat.",
         "--fields",
         str(fields),
+        "--pe",
+        "off",
         "--event",
         "500",
         cue,
@@ -218,7 +220,7 @@ def test_generate_inline_timed_clip(tmp_path, monkeypatch, audio):
     records = [{**inline[-1], "output_path": f"clip{i}.mp4", "output_frames": 30} for i in range(4)]
     manifest = tmp_path / "batch.jsonl"
     manifest.write_text("\n".join(map(json.dumps, records)))
-    options = SamplingOptions(device="cpu", request_canvas=True, shard=1, num_shards=2, fast=True)
+    options = SamplingOptions(device="cpu", request_canvas=True, shard=1, num_shards=2, fast=True, pe="off")
     torch.manual_seed(42)
     assert run(Checkpoint.read(tmp_path), options, requests=manifest) == 0
     assert sorted(path.name for path in tmp_path.glob("clip*.mp4")) == ["clip1.mp4", "clip3.mp4"]
@@ -258,6 +260,7 @@ def test_video_edits_pad_only_the_model_input(tmp_path, task, duration_ms, frame
     record = prepare(
         CoreRequest(task, "Make the jacket blue.", pictures=pictures, video=source),
         output,
+        pe="off",
         duration_ms=duration_ms,
         alignment=alignment,
         events=(Cue("light", 1000, "The light turns green."),),

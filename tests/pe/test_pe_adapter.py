@@ -93,7 +93,7 @@ def test_zero_time_edit_belongs_to_the_opening_not_the_soundtrack(monkeypatch):
         ),
     }
     original = fields.copy()
-    local = prepare(request, "clip.mp4", fields=fields, events=events)
+    local = prepare(request, "clip.mp4", fields=fields, events=events, pe="off")
     assert fields == original
     assert "The sky is cloudy." in local["text"].split("overall_soundscape:")[0]
     assert local["text"].endswith("non_diegetic_music:\nN/A")
@@ -103,6 +103,6 @@ def test_zero_time_edit_belongs_to_the_opening_not_the_soundtrack(monkeypatch):
         return {"model_prompt": local["text"]}
 
     monkeypatch.setattr(adapter, "run_core_request", reply)
-    enhanced = prepare(request, "clip.mp4", pe="api", settings=SETTINGS, events=events)
+    enhanced = prepare(request, "clip.mp4", pe="api", settings=SETTINGS, events=events, event_pe="raw")
     assert enhanced == local
     assert "wind" not in enhanced["text"] and enhanced["events"][0]["prompt"] == events[1].prompt

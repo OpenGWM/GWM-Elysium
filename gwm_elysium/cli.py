@@ -16,15 +16,27 @@ from .generation import generate, prepare
 from .harness import Cue
 from .harness.__main__ import main as timeline
 from .live.check import main as check
-from .pe import CoreRequest
+from .pe import DEFAULT_PE, PE_BACKENDS, CoreRequest
 from .pe.infer import main as rewrite
 from .pe.infer import task_parser
+from .tasks import DEFAULT_SIZE
 
 
 def generation_args(parser):
     parser.add_argument("--model-dir", type=Path, help="Local Ref2VA base (defaults to GWM_MODEL_ROOT or snapshot)")
-    parser.add_argument("--width", type=int, help="Output width (editing 1344, generation 896)")
-    parser.add_argument("--height", type=int, help="Output height (editing 768, generation 512)")
+    parser.add_argument("--width", type=int, help=f"Output width (default: {DEFAULT_SIZE[0]})")
+    parser.add_argument("--height", type=int, help=f"Output height (default: {DEFAULT_SIZE[1]})")
+    parser.add_argument(
+        "--pe",
+        choices=PE_BACKENDS,
+        default=DEFAULT_PE,
+        help="Plan prompts with PE_MODEL (default: Gemini 3.8 Flash). Use off for exact replay.",
+    )
+    parser.add_argument(
+        "--event-pe",
+        choices=("raw", "rewrite"),
+        help="Rewrite timed edits with prior context by default when PE is enabled",
+    )
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-packed-tokens", type=int, help="Token budget for long or high-resolution clips")
@@ -38,14 +50,7 @@ def generate_command(argv):
     p.add_argument("--video", type=Path, help="Source or motion control video")
     p.add_argument("--bindings", type=json.loads, default=[])
     p.add_argument("--audio-mode", choices=("none", "av"))
-    group = p.add_mutually_exclusive_group()
-    group.add_argument(
-        "--pe",
-        default="off",
-        choices=("off", "gemini", "qwen4", "api"),
-        help="Plan the opening with Gemini 3.8 Flash, local Qwen4 or a custom endpoint",
-    )
-    group.add_argument("--fields", type=Path, help="Verify and assemble a saved JSON plan offline")
+    p.add_argument("--fields", type=Path, help="Verify and assemble a saved JSON opening plan offline")
     p.add_argument(
         "--event",
         action="append",
@@ -60,12 +65,6 @@ def generate_command(argv):
         default="causal",
         help="Wait for release or use the nearest boundary for offline replay",
     )
-    p.add_argument(
-        "--event-pe",
-        choices=("raw", "rewrite"),
-        default="raw",
-        help="Keep event text verbatim or plan each released update using --pe",
-    )
     p.add_argument("--duration-ms", type=int, default=6000)
     p.add_argument("--checkpoint", type=Path)
     p.add_argument("--output", type=Path, default=Path("outputs/clip.mp4"))
@@ -73,8 +72,8 @@ def generate_command(argv):
     args = p.parse_args(argv)
     if not args.dry_run and args.checkpoint is None:
         p.error("Supply --checkpoint, or preview the request with --dry-run")
-    if args.dry_run and args.pe != "off":
-        p.error("A dry run never calls an API. Omit --pe or use a local --fields file.")
+    if args.dry_run:
+        args.pe = "off"
     if args.event_pe == "rewrite" and (args.pe == "off" or not args.event):
         p.error("--event-pe rewrite requires --event and an enabled --pe backend")
     fields = None

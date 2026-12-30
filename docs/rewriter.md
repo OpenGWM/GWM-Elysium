@@ -1,6 +1,6 @@
 # GWM-Elysium-v1 Standalone Conditioning Planner
 
-For single-turn and offline tasks, `rewrite` converts an instruction and optional visual inputs into the **structured conditioning specification** $P_t$. Pass the returned `model_prompt` to the renderer unchanged, with the same media in the same order.
+For single-turn and offline tasks, `rewrite` converts an instruction and optional visual inputs into the **structured conditioning specification** $P_t$. Pass the returned `model_prompt` to the renderer unchanged, with the same media in the same order. The `generate` and `sample` commands run this prompt enhancement (PE) step automatically and default to 1344 × 768.
 
 The [Omni Planner](../README.md#architecture) uses the same control protocol across turns. See [timed edits](prompts.md#compare-event-rewrites) for successive instructions and [conversational avatars](avatar.md) for dialogue history.
 
@@ -115,10 +115,10 @@ Set the variables below in your shell or copy [`.env.example`](../.env.example) 
 | --- | --- |
 | `PE_BASE_URL` | Base URL of the chat service |
 | `PE_API_KEY` | Credential for the configured endpoint |
-| `PE_MODEL` | Model ID required by the standalone planner and offline generation with `--pe api`. |
+| `PE_MODEL` | Model ID for automatic backend selection. Required by `--pe api`. |
 | `PE_MAX_TOKENS` | Response token limit for offline planning. Defaults to `8192`. |
 
-With `generate` or `live`, `--pe api` uses `PE_MODEL`. Use `--pe gemini` or `--pe qwen4` to select a model explicitly.
+`rewrite`, `generate` and `sample` select Gemini 3.8 Flash when `PE_MODEL` is unset or `gemini-3.8-flash`, Qwen4 for `Qwen/Qwen4-35B-A3B-FP8`, and the configured API for other model IDs. With `generate` and `sample`, override the default `--pe auto` with `--pe gemini`, `--pe qwen4` or `--pe api`. The [live editor](live.md#choose-the-conditioning-planner) has its own defaults.
 
 ## Serve Qwen4
 
@@ -153,7 +153,7 @@ gwm-elysium rewrite --task text_to_av \
   --prompt "A bicycle coasts down a cobbled lane. Its bell rings twice."
 ```
 
-Select `--pe qwen4` with `generate` or `live`. The client disables thinking with `reasoning_effort="none"`.
+`generate` and `sample` recognize this configuration automatically. Select `--pe qwen4` with `live`. The client disables thinking with `reasoning_effort="none"`.
 
 ## Save a benchmark input
 
@@ -167,13 +167,13 @@ from gwm_elysium import CoreRequest, prepare
 
 scene = CoreRequest("multiref_video_edit", "Replace the rider's jacket.",
                     video=Path("ride.mp4"), pictures=(Path("jacket.jpg"),))
-record = prepare(scene, "edited.mp4", pe="gemini", width=832, height=480)
+record = prepare(scene, "edited.mp4")
 Path("request.jsonl").write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
 ```
 
 ```bash
 gwm-elysium sample --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" \
-  --requests request.jsonl --request-canvas --seed 42
+  --requests request.jsonl --request-canvas --pe off --seed 42
 ```
 
-To plan and render in one command, use `generate --pe gemini`.
+`--request-canvas` reads `sample_width`, `sample_height` and `sample_frames` from each record. `--pe off` preserves the saved opening and all [timed edits](prompts.md#compare-event-rewrites). For a new request, use `generate` to plan and render in one command.

@@ -9,8 +9,7 @@ REFERENCE_GEN = "reference_guided_generation"
 REFERENCE_EDIT = "reference_guided_editing"
 PROXY = "proxy_video_rendering"
 REFERENCE_TASKS = (REFERENCE_GEN, REFERENCE_EDIT)
-EDIT_SIZE = (1344, 768)
-GENERATION_SIZE = (896, 512)
+DEFAULT_SIZE = (1344, 768)
 
 
 @dataclass(frozen=True)

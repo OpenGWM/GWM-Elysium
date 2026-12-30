@@ -120,6 +120,8 @@ Local rendering requires Ref2VA and the four-step LoRA. The camera demo uses TAE
 
 ## 🚀 Quick Start
 
+For offline generation, start with a natural-language prompt. Both `generate` and `sample` run **prompt enhancement (PE)** and render at **1344 × 768** by default. For [timed edits](#timed-prompts), the planner enhances the opening and each new instruction in order.
+
 ### Install
 
 Install the planner and timeline tools with Python 3.11 or newer.
@@ -150,7 +152,7 @@ The command prints the schedule. You can also [verify a saved plan](docs/prompts
 
 ### GPU requirements
 
-- **Offline inference** runs on Linux with an NVIDIA GPU. The 832 × 480 reference batch used about 97 GiB on one H200.
+- **Offline inference** runs on Linux with an NVIDIA GPU.
 - **Live editing** supports [1, 4, 8 or 16 GPUs](docs/live.md#choose-a-deployment-profile). Start with one H200 for a preview or eight for higher throughput.
 - **Camera access** requires localhost or HTTPS. You can also [use an MP4](docs/live.md#start-the-interface).
 
@@ -192,6 +194,27 @@ Verify the [adapter checksum](docs/reproduction.md#files) and check the installa
 ```bash
 gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
 ```
+
+### Configure prompt enhancement
+
+The planner selects a backend from `PE_MODEL`, defaulting to [Gemini 3.8 Flash](docs/rewriter.md#configure-gemini). For Gemini, enter the base URL of an OpenAI-compatible endpoint and its API key. The planner sends your instruction and any reference pictures or sampled video frames to that endpoint.
+
+```bash
+read -r -p 'PE base URL: ' PE_BASE_URL
+read -rs -p 'PE API key: ' PE_API_KEY
+export PE_BASE_URL PE_API_KEY
+export PE_MODEL=gemini-3.8-flash
+```
+
+Render a 768p clip with synchronized sound.
+
+```bash
+gwm-elysium generate --task text_to_av --checkpoint "$CKPT" \
+  --prompt "A bicycle coasts down a cobbled lane. Its bell rings twice." \
+  --output outputs/bicycle.mp4
+```
+
+For local PE, follow the [Qwen4 setup](docs/rewriter.md#serve-qwen4) in a new terminal. You can also [render a batch](#run-a-sample) or [replay a saved plan](docs/rewriter.md#save-a-benchmark-input).
 
 <a id="live-demo"></a>
 
@@ -235,7 +258,7 @@ gwm-elysium live --mode quality --profile 1gpu_h200 \
 
 ## 🎥 Run a Sample
 
-Generate a clip with synchronized sound from the [included request](examples/t2va.jsonl) using seed 42.
+After [configuring PE](#configure-prompt-enhancement), render the [cup example](examples/t2va.jsonl) with seed 42. The JSONL file contains the original instruction. `sample` enhances it before rendering, and `--request-canvas` uses the dimensions and frame budget in each record.
 
 ```bash
 mkdir -p outputs
@@ -245,21 +268,21 @@ gwm-elysium sample --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" \
   --fast --encode-batch 2 --sgf-condition-cache
 ```
 
-The [reference clip](docs/reproduction.md#expected-output) has 153 frames at 832 × 480 and 32 kHz stereo audio. The video and its settings are saved as `outputs/00_t2va.mp4` and `outputs/00_t2va.mp4.json`.
+The [expected output](docs/reproduction.md#expected-output) has 153 frames at 1344 × 768 and 32 kHz stereo audio. The video and its settings are saved as `outputs/00_t2va.mp4` and `outputs/00_t2va.mp4.json`.
 
 ### Timed prompts
 
-Render the paper boat scene with two instructions on the same timeline. Replace `--checkpoint "$CKPT"` with `--dry-run` to inspect the request on CPU.
+Render the paper boat scene at 768p. The planner enhances the opening first, then [each edit](docs/prompts.md#compare-event-rewrites) using only instructions released so far. The second edit builds on the illuminated scene.
 
 ```bash
 gwm-elysium generate --task text_to_av --checkpoint "$CKPT" \
   --prompt "A folded paper boat sits beside an unlit brass desk lamp on a walnut desk." \
   --event 1000 "The lamp clicks on. Warm light falls on the paper boat." \
   --event 3500 "Move in slowly toward the illuminated boat." \
-  --duration-ms 6000 --width 832 --height 480 --output outputs/boat.mp4
+  --duration-ms 6000 --output outputs/boat.mp4
 ```
 
-`generate` uses your text directly. To plan the opening with [Gemini 3.8 Flash](docs/rewriter.md#configure-gemini), add `--pe gemini`. Add `--event-pe rewrite` to [plan each edit](docs/prompts.md#compare-event-rewrites) using the opening, earlier instructions and the current edit.
+Replace `--checkpoint "$CKPT"` with `--dry-run` to inspect the schedule on CPU without calling PE. For a comparison, `--event-pe raw` keeps the later instructions verbatim and `--pe off` skips PE for the entire request.
 
 <a id="reference"></a>
 

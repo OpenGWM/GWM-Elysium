@@ -100,7 +100,7 @@ def label_errors(sections, task, pictures, subjects):
         bound.update(refs)
         for key in ("summary", "detailed_description"):
             if sid not in sections[key]:
-                yield f"{key} must tag {sid}"
+                yield f"Insert the literal tag ({sid}) after the first mention of this subject in {key}."
     if bound != picture_ids:
         yield "Every picture must be assigned to a subject"
 

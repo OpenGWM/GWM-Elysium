@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from gwm_elysium.pe import DEFAULT_PE
+
 if TYPE_CHECKING:
     from gwm_elysium.core.checkpoint import Checkpoint
 
@@ -32,6 +34,8 @@ class SamplingOptions:
     max_reference_tokens: int | None = None
     encode_batch: int = 8
     schedule: str = "grouped"
+    pe: str = DEFAULT_PE
+    event_pe: str | None = None
 
 
 def output_paths(output: str | Path) -> tuple[Path, Path, Path]:
@@ -73,6 +77,8 @@ def run(checkpoint: Checkpoint, options: SamplingOptions, *, record=None, reques
             job = Request.prepare(data, manifest, output, engine)
             if options.resume and job.completed():
                 continue
+            if manifest is not None:
+                job.plan_conditioning(data, options)
             if options.fast:
                 jobs.append(job)
             else:

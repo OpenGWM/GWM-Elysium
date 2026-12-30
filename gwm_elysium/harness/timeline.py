@@ -125,7 +125,7 @@ class Timeline:
         """Return timing and active bindings before attaching paths or encoding the prompt."""
         task_id = sampler_id(self.task)
         task = TASKS.get(task_id)
-        width, height = canvas_size(task, width, height)
+        width, height = canvas_size(width, height)
         if any(type(n) is not int or n <= 0 or n % 32 for n in (width, height)):
             raise ValueError("Width and height must be positive multiples of 32")
         segments = self.segments(chunk_latents)

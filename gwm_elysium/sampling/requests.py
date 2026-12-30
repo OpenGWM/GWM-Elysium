@@ -12,6 +12,8 @@ from gwm_elysium.core.ar.timed_events import check_event_grid, request_events, t
 from gwm_elysium.core.data import inference_bucket, load_sample
 from gwm_elysium.core.media_io import save_video
 from gwm_elysium.core.tasks import TASKS, TaskSpec, adapt_record, canvas_size, image_paths
+from gwm_elysium.pe import CoreRequest
+from gwm_elysium.pe.adapter import plan_prompts
 from gwm_elysium.pipeline.constants import MINIMAX_H3_FPS
 from gwm_elysium.pipeline.latents import video_latent_num_frames
 
@@ -104,7 +106,7 @@ class Request:
             frames, height, width = (int(record[f"sample_{axis}"]) for axis in ("frames", "height", "width"))
         else:
             frames = options.frames
-            width, height = canvas_size(task, options.width, options.height)
+            width, height = canvas_size(options.width, options.height)
 
         events = request_events(record, task) if record.get("events") is not None else []
         if events:
@@ -134,7 +136,28 @@ class Request:
             "height": height,
             "width": width,
         }
+        if manifest is not None:
+            key.update(pe=options.pe, event_pe=options.event_pe)
         return cls(task, sample, output, (frames, height, width), output_frames, key)
+
+    def plan_conditioning(self, record, options):
+        """Plan one manifest row after resume checks, before any grouped retries."""
+        sample = self.sample
+        video = sample["src_video"] or sample["control_video"]
+        if isinstance(video, tuple):
+            video = video[0]  # The opening only sees the first conditioning clip.
+        request = CoreRequest(
+            self.task.task_id.removesuffix("_events"),
+            sample["text"],
+            pictures=tuple(map(Path, sample["src_images"] or sample["ref_images"])),
+            video=Path(video) if video else None,
+            bindings=record.get("bindings", []),
+        )
+        timeline = sample.get("timed_plan", sample)
+        plan = {"text": request.original, "events": [{"prompt": text} for text in timeline["text_events"]]}
+        plan_prompts(request, plan, pe=options.pe, event_pe=options.event_pe)
+        sample["text"] = plan["text"]
+        timeline["text_events"] = tuple(event["prompt"] for event in plan["events"])
 
     def completed(self):
         output, metadata, error = output_paths(self.output)

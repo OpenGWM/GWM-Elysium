@@ -44,7 +44,7 @@ For a converted Diffusers checkpoint, use `transformer_ref/`, `vae/`, `audio_vae
 
 ## Reproduce the Text-to-AV example
 
-Run the [cup example](../examples/t2va.jsonl) from the repository root. The sampler uses the saved prompt directly. Add `--files-only` to `check` for a CPU file check.
+[Configure prompt enhancement (PE)](../README.md#configure-prompt-enhancement) and run the [cup example](../examples/t2va.jsonl) from the repository root. The sampler enhances the natural-language prompt and uses the 1344 × 768 canvas specified in the request. Add `--files-only` to `check` for a CPU file check.
 
 ```bash
 gwm-elysium check --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT"
@@ -55,13 +55,15 @@ gwm-elysium sample --model-dir "$GWM_MODEL_ROOT" --checkpoint "$CKPT" \
   --fast --encode-batch 2 --sgf-condition-cache
 ```
 
+The seed controls sampling. To keep the prompt identical across runs, [save the planned request](rewriter.md#save-a-benchmark-input) and replay it with `--pe off --request-canvas`.
+
 ## Expected output
 
 The sampler fits nine 17-frame chunks into the 158-frame budget. Compare `outputs/00_t2va.mp4` and its settings in `outputs/00_t2va.mp4.json` with the values below.
 
 | Check | Expected |
 | --- | --- |
-| Video | H.264, 832 × 480, 24 fps, 153 frames |
+| Video | H.264, 1344 × 768, 24 fps, 153 frames |
 | Audio | AAC, 32 kHz, stereo, 204,000 PCM samples per channel before AAC padding |
 | Duration | 6.375 seconds |
 | `mode`, `num_steps`, `seed` | `sgf`, 4, 42 |
@@ -83,7 +85,7 @@ The [installation commands](../README.md#gpu-requirements) use PyTorch 2.8.0 and
 
 Start with the [six-second timeline](../README.md#timed-prompts). To replay the same edits, save the [planned requests](prompts.md#compare-event-rewrites) and reuse the seed and checkpoint.
 
-For a prerecorded three-minute clip at 1344 × 768, add `--alignment nearest --duration-ms 180000 --width 1344 --height 768 --max-packed-tokens 16000000` to `generate`. The renderer budgets 4,340 frames and returns 4,320. For JSONL replay, pass `--request-canvas --max-packed-tokens 16000000` to `sample`.
+For a prerecorded three-minute clip at 1344 × 768, add `--alignment nearest --duration-ms 180000 --max-packed-tokens 16000000` to `generate`. The renderer budgets 4,340 frames and returns 4,320. To replay the planned JSONL, pass `--pe off --request-canvas --max-packed-tokens 16000000` to `sample`.
 
 `--alignment causal` waits for the next eligible boundary. For prerecorded cues, `--alignment nearest` can move an edit earlier. Frame indices below start at zero and use a 24 fps clock.
 

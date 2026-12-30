@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from textwrap import fill
 
+from . import DEFAULT_PE
 from .captions import compile_live_edit_template
 from .prompts import SYSTEM_PROMPT
 from .task_specs import CORE_VERSION, LIVE_EDIT, TASK_ROUTES, TASKS, CoreRequest, build_user_content
@@ -39,7 +40,7 @@ def run_core_request(
                 request,
                 SYSTEM_PROMPT,
                 parts,
-                settings or api_client.Settings.load(),
+                settings or api_client.Settings.load(backend=DEFAULT_PE),
                 max_attempts,
             )
         images = len(request.pictures)

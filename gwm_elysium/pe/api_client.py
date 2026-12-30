@@ -65,6 +65,9 @@ class Settings:
     def load(cls, env_file=None, *, backend="api"):
         """Use the configured endpoint or an explicitly selected model preset."""
         profile = read_env(Path(env_file)) if env_file is not None else active_profile()
+        if backend == "auto":
+            model = profile.get("PE_MODEL") or GEMINI_MODEL
+            backend = next((name for name, value in MODELS.items() if value == model), "api")
         limit = profile.get("PE_MAX_TOKENS", os.getenv("PE_MAX_TOKENS", "8192")).strip()
         if not limit.isdecimal() or int(limit) < 1:
             raise ValueError("PE_MAX_TOKENS must be a positive integer")

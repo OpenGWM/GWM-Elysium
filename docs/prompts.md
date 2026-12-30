@@ -1,6 +1,6 @@
 # Conditioning specifications and media bindings
 
-`gwm-elysium generate` uses your instruction directly by default. Use `--fields` to compile a saved JSON plan or `--pe` to call the [Standalone Conditioning Planner](rewriter.md).
+`gwm-elysium generate` and `gwm-elysium sample` apply **prompt enhancement (PE)** to natural-language requests and render at **1344 × 768** by default. The [Standalone Conditioning Planner](rewriter.md) uses the configured model for multimodal planning and a local template for source-only video edits. The renderer takes the resulting structured specification as input.
 
 ## Try it offline
 
@@ -29,12 +29,14 @@ print(record["text"])
 Path("reply.json").write_text(json.dumps(reply), encoding="utf-8")
 ```
 
-Preview a timed edit using the saved fields. To render, replace `--dry-run` with `--checkpoint "$CKPT"`.
+Preview a timed edit using the saved fields. `--dry-run` compiles the opening locally and shows the event schedule without calling a model.
 
 ```bash
 gwm-elysium generate --task text_to_av --prompt "A pear drops into a glass bowl of water with a splash." \
   --fields reply.json --output outputs/pear.mp4 --event 1500 "A hand picks up the pear." --dry-run
 ```
+
+To render, replace `--dry-run` with `--checkpoint "$CKPT"`. The planner enhances the new event even when you supply a saved opening. Add `--event-pe raw` to keep the event text unchanged.
 
 ## Use a language model
 
@@ -52,10 +54,11 @@ Repeat `--picture` in reference order. To preview the plan, use [`rewrite`](rewr
 
 ## Compare raw and planned event instructions
 
-With `--pe gemini`, the planner prepares the opening $P^0$. Choose how to handle later edits.
+By default the planner prepares the opening $P^0$ and each released edit $P^e$.
 
-- `--event-pe raw` (default) keeps each instruction verbatim.
-- `--event-pe rewrite` plans each update $P^e$ from the original opening instruction, earlier instructions and the current edit. Future edits stay out of the context.
+- `--event-pe rewrite` (default with PE) plans each update from the opening, earlier instructions and the current edit. Future edits stay out of the context.
+- `--event-pe raw` keeps later instructions verbatim while the planner enhances the opening.
+- `--pe off` passes the opening and all events through unchanged. Use this for [replay](rewriter.md#save-a-benchmark-input) or a raw-prompt comparison.
 
 ```bash
 gwm-elysium generate --checkpoint "$CKPT" --task text_to_av --pe gemini --event-pe rewrite \
@@ -77,8 +80,8 @@ cues = (
     Cue("P1", 1000, "The boat pulls away, its engine rumbling."),
     Cue("P2", 3500, "The camera follows the boat as the engine fades."),
 )
-raw = prepare(scene, "raw.mp4", events=cues)
-rewritten = prepare(scene, "rewritten.mp4", events=cues, pe="gemini", event_pe="rewrite")
+raw = prepare(scene, "raw.mp4", events=cues, pe="off")
+rewritten = prepare(scene, "rewritten.mp4", events=cues)
 raw["text"] = rewritten["text"]
 
 out = Path("outputs")
@@ -87,12 +90,12 @@ for name, record in (("raw", raw), ("rewritten", rewritten)):
     (out / f"{name}.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
 ```
 
-Render each request with the same adapter, base model and seed.
+Render each saved request with the same adapter, base model and seed. Use `--pe off` so the sampler preserves both sets of event text.
 
 ```bash
 for mode in raw rewritten; do
   gwm-elysium sample --checkpoint "$CKPT" --model-dir "$GWM_MODEL_ROOT" \
-    --requests "outputs/$mode.jsonl" --request-canvas --seed 42
+    --requests "outputs/$mode.jsonl" --request-canvas --pe off --seed 42
 done
 ```
 

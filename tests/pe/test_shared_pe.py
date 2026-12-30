@@ -58,11 +58,10 @@ def test_gemini_opening_and_five_updates_use_only_released_text(monkeypatch):
     updates = [f"The boat turns toward buoy {i}." for i in range(1, 6)]
     send = Mock(side_effect=[answer(opening), *(answer({"update": text}) for text in updates)])
     monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
-    rewritten = prepare(
-        scene, "clip.mp4", event_pe="rewrite", events=cues, duration_ms=180000, alignment="nearest", pe="gemini"
-    )
+    rewritten = prepare(scene, "clip.mp4", events=cues, duration_ms=180000, alignment="nearest")
+    assert (rewritten["sample_width"], rewritten["sample_height"]) == (1344, 768)
     fixed = CoreRequest("t2va", rewritten["text"])
-    original = prepare(fixed, "clip.mp4", events=cues, duration_ms=180000, alignment="nearest", pe="gemini")
+    original = prepare(fixed, "clip.mp4", events=cues, duration_ms=180000, alignment="nearest", pe="off")
     assert original["text"] == rewritten["text"]
     assert [update["prompt"] for update in original["events"]] == [cue.prompt for cue in cues]
     assert [update["prompt"] for update in rewritten["events"]] == updates
@@ -75,6 +74,29 @@ def test_gemini_opening_and_five_updates_use_only_released_text(monkeypatch):
         user = payload["messages"][1]["content"][0]["text"]
         assert scene.original in user and opening["summary"] not in user
         assert [cue.prompt in user for cue in cues] == [i < index for i in range(5)]
+
+
+def test_saved_opening_still_plans_new_edits_with_the_configured_model(monkeypatch):
+    from gwm_elysium import Cue, prepare
+
+    monkeypatch.setenv("PE_MODEL", api_client.QWEN4_MODEL)
+    monkeypatch.setenv("PE_BASE_URL", "http://localhost:8100/v1")
+    update = "The ball comes to a stop."
+    send = Mock(side_effect=[answer(GEN), answer({"update": update}), answer({"update": update})])
+    monkeypatch.setattr(api_client.urllib.request, "urlopen", send)
+
+    scene = CoreRequest("t2va", SUMMARY)
+    opening = run_core_request(scene)["model_prompt"]
+    cue = Cue("stop", 1000, "Stop it.")
+    compiled = prepare(CoreRequest("t2va", opening), "clip.mp4", events=(cue,))
+    saved = prepare(scene, "clip.mp4", fields=GEN, events=(cue,))
+    assert compiled == saved
+    assert compiled["text"] == opening and compiled["events"][0]["prompt"] == update
+    for call in send.call_args_list:
+        request = call.args[0]
+        payload = json.loads(request.data)
+        assert request.full_url == "http://localhost:8100/v1/chat/completions"
+        assert payload["model"] == api_client.QWEN4_MODEL and payload["reasoning_effort"] == "none"
 
 
 def test_event_rewrite_preserves_dialogue_and_interruption(monkeypatch):

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from gwm_elysium.core.checkpoint import ROPE_MODES
 from gwm_elysium.pe import Settings
-from gwm_elysium.tasks import EDIT_SIZE
+from gwm_elysium.tasks import DEFAULT_SIZE
 
 # Total GPUs mapped to the number of GPUs reserved for encoding and decoding.
 HOST_GPUS = {1: 0, 4: 2, 8: 1, 16: 2}
@@ -173,7 +173,7 @@ def resolve_mode(p, args):
     if args.decode is None:
         args.decode = "taeh3" if avatar else "exact"
     if not args.width:
-        args.width, args.height = (768, 1344) if avatar else EDIT_SIZE
+        args.width, args.height = (768, 1344) if avatar else DEFAULT_SIZE
     if args.rope_mode is None:
         args.rope_mode = "auto" if quality or avatar else "sliding_local"
     if args.refresh_chunks is None:

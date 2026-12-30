@@ -13,7 +13,7 @@ from gwm_elysium.pe import CoreRequest, Settings
 from gwm_elysium.pe import api_client as api
 from gwm_elysium.pe.task_specs import CORE_VERSION
 
-from .prompt_cases import GEN, SUMMARY
+from .prompt_cases import GEN, SUMMARY, example
 
 CFG = Settings("http://example.invalid", "mock-model", "mock-credential")
 
@@ -47,6 +47,21 @@ def test_repair_and_backoff(monkeypatch):
     assert [len(call) for call in calls] == [2, 2, 2, 4, 4]
     assert calls[-1][-2]["role"] == "assistant"
     assert "continuation" in calls[-1][-1]["content"]
+
+
+def test_reference_repair_names_the_target_field_and_literal_subject_tag(monkeypatch):
+    request, valid = example("reference_guided_editing", 2)
+    wrong_target = {**valid, "subjects": [{**valid["subjects"][0], "operation": "identity_reference"}]}
+    missing_tag = {**valid, "summary": SUMMARY}
+    chat = Mock(side_effect=[(json.dumps(row), str(i)) for i, row in enumerate((wrong_target, missing_tag, valid))])
+    monkeypatch.setattr(api, "call_chat", chat)
+
+    prompt, meta = api.run_with_validation(request, "sys", [], CFG)
+    assert meta["attempts"] == 3
+    target, tag = [call.args[1][-1]["content"] for call in chat.call_args_list[1:]]
+    assert "source_target" in target and "null" in target
+    assert "summary" in tag and "(<Subject 1>)" in tag
+    assert valid["summary"] in prompt
 
 
 def test_chat_request(monkeypatch):

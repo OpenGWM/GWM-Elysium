@@ -1,9 +1,11 @@
-"""Bind ordered media and compile the opening instruction before sampling."""
+"""Bind ordered media and plan offline prompts before sampling."""
 
 from dataclasses import replace
 from pathlib import Path
 
 from gwm_elysium.core.tasks import TASKS
+from gwm_elysium.pe import DEFAULT_PE, PE_BACKENDS
+from gwm_elysium.pe.api_client import Settings
 from gwm_elysium.pe.captions import is_compiled_prompt
 from gwm_elysium.pe.compiler import compile_response
 from gwm_elysium.pe.events import rewrite_event
@@ -47,12 +49,32 @@ def compile_text(request: CoreRequest, opening: str, *, fields=None, settings=No
     return text
 
 
-def rewrite_updates(opening, updates, segments, audio_mode, settings):
-    """Plan only released events. Preserve exact speech and playback controls."""
+def plan_prompts(
+    request: CoreRequest, record: dict, *, pe=DEFAULT_PE, event_pe=None, settings=None, fields=None, segments=None
+):
+    """Compile the opening once, then rewrite each edit with only the released raw context."""
+    if pe not in PE_BACKENDS:
+        raise ValueError(f"Unknown planner backend: {pe}")
+    if event_pe not in (None, "raw", "rewrite") or (event_pe == "rewrite" and pe == "off"):
+        raise ValueError("Event planning requires an enabled planner backend")
+
+    opening = record["text"]
+    family, audio_mode = request.route
+    if fields is not None:
+        record["text"] = compile_text(request, opening, fields=fields)
+    elif pe != "off" and not is_compiled_prompt(opening):
+        if family != LIVE_EDIT:
+            settings = settings or Settings.load(backend=pe)
+        record["text"] = compile_text(request, opening, settings=settings)
+
+    if pe == "off" or event_pe == "raw":
+        return
     history = []
-    for update, segment in zip(updates, segments, strict=True):
+    for index, update in enumerate(record.get("events", ())):
         raw = update["prompt"]
-        verbatim = "<d>" in raw or raw.startswith("Visitor:") or any(c.channel == "speech" for c in segment.cues)
+        speech = segments is not None and any(c.channel == "speech" for c in segments[index].cues)
+        verbatim = "<d>" in raw or raw.startswith("Visitor:") or speech
         if not verbatim and not is_compiled_prompt(raw):
+            settings = settings or Settings.load(backend=pe)
             update["prompt"] = rewrite_event(opening, raw, released=history, audio_mode=audio_mode, settings=settings)
         history.append(raw)

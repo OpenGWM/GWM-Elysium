@@ -4,6 +4,9 @@ from importlib import import_module
 
 from .task_specs import CoreRequest
 
+DEFAULT_PE = "auto"
+PE_BACKENDS = ("auto", "gemini", "qwen4", "api", "off")
+
 # A local edit needs only the compiler. Keep media and chat clients lazy.
 EXPORTS = {
     "Settings": "api_client",
