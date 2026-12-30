@@ -2,10 +2,16 @@
 
 <img src="assets/gwm-elysium-v1-title.png" width="100%" alt="GWM-Elysium-v1" />
 
-<p align="center"><a id="gwm-elysium-v1-an-agent-driven-real-time-streaming-interactive-world-model"></a><strong>GWM-Elysium-v1: Towards Agent-Driven World Models
-for Real-Time Omni Streaming Interaction</strong><br/><sub><strong>SII-OpenGWM Elysium Team · Shanghai Innovation Institute</strong></sub></p>
+<p align="center"><a id="gwm-elysium-v1-an-agent-driven-real-time-streaming-interactive-world-model"></a><strong>GWM-Elysium-v1: Towards Agent&#8209;Driven World&nbsp;Models
+for&nbsp;Real&#8209;Time Omni&nbsp;Streaming&nbsp;Interaction</strong><br/><sub><strong>SII-OpenGWM&nbsp;Elysium&nbsp;Team&nbsp;· Shanghai&nbsp;Innovation&nbsp;Institute</strong></sub></p>
 
-[![Project Page](https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/) [![arXiv 2612.45408](https://img.shields.io/badge/arXiv-2612.45408-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.45408) [![Demos](https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/#demos) [![Hugging Face](https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/OpenGWM/GWM-Elysium-v1) [![ModelScope](https://img.shields.io/badge/ModelScope-GWM--Elysium-536DFE)](https://modelscope.cn/models/OpenGWM/GWM-Elysium)
+<p align="center">
+  <a href="https://opengwm.github.io/GWM-Elysium-v1/"><img src="https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&amp;logoColor=white" alt="Project Page" height="19" /></a>
+  <a href="https://arxiv.org/abs/2612.45408"><picture><source media="(max-width: 398px)" srcset="https://img.shields.io/badge/arXiv-B31B1B?logo=arxiv&amp;logoColor=white" /><img src="https://img.shields.io/badge/arXiv-2612.45408-B31B1B?logo=arxiv&amp;logoColor=white" alt="arXiv 2612.45408" height="19" /></picture></a>
+  <a href="https://opengwm.github.io/GWM-Elysium-v1/#demos"><img src="https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&amp;logoColor=white" alt="Demos" height="19" /></a>
+  <a href="https://huggingface.co/OpenGWM/GWM-Elysium-v1"><picture><source media="(max-width: 462px), (min-width: 611px) and (max-width: 767px), (min-width: 875px) and (max-width: 1140px)" srcset="https://img.shields.io/badge/Hugging%20Face-555?logo=huggingface&amp;logoColor=FFD21E" /><img src="https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&amp;logoColor=FFD21E" alt="Hugging Face" height="19" /></picture></a>
+  <a href="https://modelscope.cn/models/OpenGWM/GWM-Elysium"><picture><source media="(max-width: 462px), (min-width: 611px) and (max-width: 767px), (min-width: 875px) and (max-width: 1140px)" srcset="https://img.shields.io/badge/ModelScope-624aff?logo=modelscope&amp;logoColor=white" /><img src="https://img.shields.io/badge/ModelScope-GWM--Elysium-624aff?logo=modelscope&amp;logoColor=white" alt="ModelScope" height="19" /></picture></a>
+</p>
 
 </div>
 
