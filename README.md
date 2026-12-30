@@ -5,7 +5,7 @@
 <p align="center"><a id="gwm-elysium-v1-an-agent-driven-real-time-streaming-interactive-world-model"></a><strong>GWM-Elysium-v1: Towards Agent-Driven World Models
 for Real-Time Omni Streaming Interaction</strong><br/><sub><strong>SII-OpenGWM Elysium Team · Shanghai Innovation Institute</strong></sub></p>
 
-[![Project Page](https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/) [![arXiv 2612.45408](https://img.shields.io/badge/arXiv-2612.45408-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.45408) [![Demos](https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/#demos) [![Hugging Face](https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/OpenGWM/GWM-Elysium-v1) 
+[![Project Page](https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/) [![arXiv 2612.45408](https://img.shields.io/badge/arXiv-2612.45408-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.45408) [![Demos](https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/#demos) [![Hugging Face](https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/OpenGWM/GWM-Elysium-v1) [![ModelScope](https://img.shields.io/badge/ModelScope-GWM--Elysium-536DFE)](https://modelscope.cn/models/OpenGWM/GWM-Elysium)
 
 </div>
 
@@ -52,6 +52,7 @@ https://github.com/user-attachments/assets/eaa270ba-8ff3-4948-85c3-db3a6d679304
 
 ## 🔥 News
 
+- `2026/12/30` 📦 The [**GWM-Elysium-v1 checkpoint**](https://modelscope.cn/models/OpenGWM/GWM-Elysium) is now available on ModelScope. [Download the weights](#prepare-the-weights)
 - `2026/12/30` 📄 We've published our [**paper**](https://arxiv.org/abs/2612.45408) on arXiv, introducing **GWM-Elysium-v1**, an agent-driven world model for real-time audiovisual interaction.
 - `2026/12/28` 🚀 We're releasing the [**GWM-Elysium-v1 model checkpoints**](https://huggingface.co/OpenGWM/GWM-Elysium-v1) on Hugging Face. [Try it!](#quick-start)
 - `2026/12/27` Released the **inference and conditioning planner code** for GWM-Elysium-v1, including the browser demo, living edits, and conversational avatars.
@@ -104,7 +105,7 @@ https://github.com/user-attachments/assets/08a3185a-b583-4d4c-afc1-d5269eac6a5a
 | Component | Size | Availability |
 | --- | ---: | --- |
 | MiniMax-H3 Ref2VA | 144 GB | [Base model on Hugging Face](https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/12253298adb81e36757eabebb81d2ba1c0cc70cc/Ref2VA) |
-| GWM-Elysium-v1 four-step LoRA | 16.6 GB | [Checkpoint files on Hugging Face](https://huggingface.co/OpenGWM/GWM-Elysium-v1/tree/main) · [Configuration files](checkpoints/GWM-Elysium-v1) |
+| GWM-Elysium-v1 four-step LoRA | 16.6 GB | [Hugging Face](https://huggingface.co/OpenGWM/GWM-Elysium-v1/tree/main) · [ModelScope](https://modelscope.cn/models/OpenGWM/GWM-Elysium/files) · [Configuration files](checkpoints/GWM-Elysium-v1) |
 | TAEH3 for live editing and conversational avatars | 22.7 MB | [Original weights](https://github.com/madebyollin/taehv/tree/62f7591f59dfbb4c3c02b7a621d180a9eeaba26c/safetensors) · [Hugging Face mirror](https://huggingface.co/OzzyGT/taeh3) |
 
 Local rendering requires Ref2VA and the four-step LoRA. The camera demo uses TAEH3 for video input and output. The [avatar web app](docs/avatar.md#browser-demo) uses it for video decoding. Offline rendering uses the native VAE. [Turbo avatars](docs/avatar.md#use-a-turbo-service) run on a separate service.
@@ -165,10 +166,19 @@ export GWM_MODEL_ROOT="$PWD/weights/MiniMax-H3/Ref2VA"
 export CKPT="$PWD/checkpoints/GWM-Elysium-v1"
 ```
 
-Download the [four-step LoRA adapter](https://huggingface.co/OpenGWM/GWM-Elysium-v1) into `$CKPT` alongside the two JSON files.
+Download the four-step LoRA adapter from either source into `$CKPT` alongside the two JSON files.
+
+**[Hugging Face](https://huggingface.co/OpenGWM/GWM-Elysium-v1)**
 
 ```bash
 hf download OpenGWM/GWM-Elysium-v1 lora_diffusion_pytorch_model.safetensors --local-dir "$CKPT"
+```
+
+**[ModelScope](https://modelscope.cn/models/OpenGWM/GWM-Elysium)**
+
+```bash
+python -m pip install -U modelscope
+modelscope download OpenGWM/GWM-Elysium lora_diffusion_pytorch_model.safetensors --local-dir "$CKPT"
 ```
 
 Verify the [adapter checksum](docs/reproduction.md#files) and check the installation.
