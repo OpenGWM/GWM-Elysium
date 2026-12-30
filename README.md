@@ -5,7 +5,7 @@
 <p align="center"><a id="gwm-elysium-v1-an-agent-driven-real-time-streaming-interactive-world-model"></a><strong>GWM-Elysium-v1: Towards Agent-Driven World Models
 for Real-Time Omni Streaming Interaction</strong><br/><sub><strong>SII-OpenGWM Elysium Team · Shanghai Innovation Institute</strong></sub></p>
 
-[![Project Page](https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/) [![Demos](https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/#demos) [![Hugging Face](https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/OpenGWM/GWM-Elysium-v1) 
+[![Project Page](https://img.shields.io/badge/Project_Page-0A55BD?logo=googlechrome&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/) [![arXiv 2612.45408](https://img.shields.io/badge/arXiv-2612.45408-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.45408) [![Demos](https://img.shields.io/badge/60%2B_Demos-087D72?logo=youtube&logoColor=white)](https://opengwm.github.io/GWM-Elysium-v1/#demos) [![Hugging Face](https://img.shields.io/badge/Hugging%20Face-GWM--Elysium--v1-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/OpenGWM/GWM-Elysium-v1) 
 
 </div>
 
@@ -52,6 +52,7 @@ https://github.com/user-attachments/assets/eaa270ba-8ff3-4948-85c3-db3a6d679304
 
 ## 🔥 News
 
+- `2026/12/30` 📄 We've published our [**paper**](https://arxiv.org/abs/2612.45408) on arXiv, introducing **GWM-Elysium-v1**, an agent-driven world model for real-time audiovisual interaction.
 - `2026/12/28` 🚀 We're releasing the [**GWM-Elysium-v1 model checkpoints**](https://huggingface.co/OpenGWM/GWM-Elysium-v1) on Hugging Face. [Try it!](#quick-start)
 - `2026/12/27` Released the **inference and conditioning planner code** for GWM-Elysium-v1, including the browser demo, living edits, and conversational avatars.
 - `2026/12/12` Introduced GWM-Elysium-v1 and the [interactive demo gallery](https://opengwm.github.io/GWM-Elysium-v1/#demos).
