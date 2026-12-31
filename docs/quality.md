@@ -11,6 +11,8 @@ gwm-elysium live --mode quality --profile 1gpu_h200 \
 
 All profiles default to **1344 × 768**. Set both `--width` and `--height` to change the output size. The native VAE uses exact decoding and trims the final padding. The output is an H.264 MP4 (BT.709, default CRF 10) with a new 32 kHz stereo soundtrack generated from the prompt. Use `--audio 0` for silent output.
 
+With the released checkpoint, quality mode clears its generation history every nine chunks (153 frames, 6.375 seconds). The picture can change visibly at that point, especially if the subject faces away from the camera. For longer clips, add `--rope-mode sliding_local` to keep a sliding history without resets. It uses more memory.
+
 ## Supply references
 
 Source-only edits use the local fast path. For reference-guided editing, use `--pe fast` to bind pictures locally by role and target.
@@ -24,6 +26,8 @@ gwm-elysium live --mode quality --profile 8gpu_h200 \
 ```
 
 Supply up to four pictures in order with `--ref "path[:role[:target[:description]]]"`.
+
+On a single H200, two or more pictures at 1344 × 768 with `--rope-mode sliding_local` can run out of memory. Add `--fp8-qwen 1` to store the Qwen3-VL conditioner in FP8, or lower `--kv-window`.
 
 The one- and eight-GPU H200 profiles select `--pe fast`. With references, `--pe auto` uses the [configured endpoint](rewriter.md#configure-gemini) when you export `PE_BASE_URL` or pass `--pe-api-base`. Otherwise it plans locally. A remote model receives the first source frame, instruction and pictures. Quality mode stops if the plan fails verification. See [planner options](live.md#choose-the-conditioning-planner) for local models or the [Standalone Conditioning Planner](rewriter.md) for multi-frame inputs.
 

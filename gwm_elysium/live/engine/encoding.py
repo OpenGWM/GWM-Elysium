@@ -28,13 +28,21 @@ from .session import log
 REFERENCE_EDGE = 512
 
 
+def use_fp8_conditioner(requested, memory):
+    """Small GPUs always need FP8. Larger ones can request it to leave room for references and history."""
+    small = memory < 70 * 2**30
+    if small and requested == 0:
+        raise ValueError("GPUs below 70 GiB require an FP8 conditioner. Remove --fp8-qwen 0.")
+    return small or bool(requested)
+
+
 def quantize_conditioner(encoder, device, *, compile_ops):
     """Convert one layer at a time, before moving the remaining model to a small GPU."""
     from .dit_backends import probe_fp8_scaled_mm
     from .dit_fp8 import FP8Linear, make_fp8_mm
 
     if not probe_fp8_scaled_mm(device, k=5120, n=5120):
-        raise RuntimeError("Conditioning below 70 GiB requires working row-wise FP8 kernels (SM89 or later)")
+        raise RuntimeError("FP8 conditioning requires working row-wise FP8 kernels (SM89 or later)")
     matmul = make_fp8_mm(use_compile=compile_ops)
     for layer in encoder.model.language_model.layers:
         for name, projection in list(layer.named_modules()):
@@ -115,7 +123,9 @@ class LiveEncoder:
         self.qwen, self.tok, self.proc = load_conditioner(
             root, DT, feature_only=not shared, device=self.qdev if shared else None
         )
-        self.qwen_fp8_enabled = torch.cuda.get_device_properties(self.qdev).total_memory < 70 * 2**30
+        self.qwen_fp8_enabled = use_fp8_conditioner(
+            args.fp8_qwen, torch.cuda.get_device_properties(self.qdev).total_memory
+        )
         if shared:
             self.full_layers = self.qwen.model.language_model.layers
             configure_feature_only_qwen(self.qwen)

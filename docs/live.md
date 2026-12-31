@@ -51,7 +51,7 @@ Both sets were prepared offline with thinking enabled. Using a saved preset requ
 
 ## Choose a deployment profile
 
-Live and file editing default to **1344 × 768** on every [deployment profile](../gwm_elysium/live/profiles). Set both `--width` and `--height` for another resolution. Single-GPU inference requires 90 GiB. Multi-GPU inference requires SM80 or newer and at least 40 GiB per GPU. Cards below 70 GiB need row-wise FP8 support for both the transformer and conditioner.
+Live and file editing default to **1344 × 768** on every [deployment profile](../gwm_elysium/live/profiles). Set both `--width` and `--height` for another resolution. Single-GPU inference requires 90 GiB. Multi-GPU inference requires SM80 or newer and at least 40 GiB per GPU. Cards below 70 GiB need row-wise FP8 support for both the transformer and conditioner. Larger cards keep the conditioner in BF16. Use `--fp8-qwen 1` to store it in FP8 as well.
 
 | Launch options | Device layout | Default KV window at 768p |
 | --- | --- | ---: |

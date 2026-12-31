@@ -64,3 +64,12 @@ def test_decoder_profile_and_explicit_overrides(tmp_path, monkeypatch):
     monkeypatch.setenv("WORLD_SIZE", "4")
     assert parse_args(flags).dist_vae_decode == 0
     assert parse_args([*flags, "--dist-vae-decode", "1"]).dist_vae_decode == 1
+
+
+@pytest.mark.parametrize("conflict", [["--pe", "shared"], ["--offload-vlm"]])
+def test_fp8_conditioner_needs_a_resident_encoder(conflict, capsys):
+    assert parse_args(BASE).fp8_qwen is None
+    assert parse_args([*BASE, "--fp8-qwen", "1"]).fp8_qwen == 1
+    with pytest.raises(SystemExit):
+        parse_args([*BASE, "--fp8-qwen", "1", *conflict])
+    assert "--fp8-qwen 1 needs a resident conditioner" in capsys.readouterr().err
