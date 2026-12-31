@@ -15,6 +15,28 @@ def configure_feature_only_qwen(encoder, layer_index=MINIMAX_H3_TEXT_ENCODER_LAY
     language.layers = language.layers[:layer_index]
 
 
+def linear_patch_embed(encoder, version=torch.__version__):
+    """Replace the vision patch Conv3d by the equivalent matrix product on PyTorch 2.9.
+
+    Its kernel equals its stride, so every patch is an independent dot product.
+    PyTorch 2.9 runs it on a slow fallback path (pytorch/pytorch#174051). BF16
+    rounding differs slightly, so other versions keep the original module.
+    """
+    if not version.startswith("2.9."):
+        return encoder
+    embed = encoder.model.visual.patch_embed
+    conv = embed.proj
+    if conv.kernel_size != conv.stride or conv.groups != 1 or any(conv.padding) or set(conv.dilation) != {1}:
+        return encoder
+
+    def forward(pixels):
+        weight = conv.weight.flatten(1)
+        return torch.nn.functional.linear(pixels.to(weight.dtype).view(-1, weight.shape[1]), weight, conv.bias)
+
+    embed.forward = forward
+    return encoder
+
+
 @torch.no_grad()
 def selected_qwen_feature(encoder, encoder_kwargs, layer_index=MINIMAX_H3_TEXT_ENCODER_LAYER):
     """Capture the same decoder output in both the full and trimmed models.

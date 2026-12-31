@@ -102,7 +102,7 @@ def load_conditioner(root, dtype, *, feature_only, device=None):
         Qwen3VLProcessor,
     )
 
-    from gwm_elysium.core.qwen_features import configure_feature_only_qwen
+    from gwm_elysium.core.qwen_features import configure_feature_only_qwen, linear_patch_embed
 
     encoder = (
         Qwen3VLForConditionalGeneration.from_pretrained(
@@ -115,6 +115,7 @@ def load_conditioner(root, dtype, *, feature_only, device=None):
         .eval()
         .requires_grad_(False)
     )
+    linear_patch_embed(encoder)
     if feature_only:
         configure_feature_only_qwen(encoder)
     tokenizer = Qwen2TokenizerFast.from_pretrained(root / "tokenizer", local_files_only=True)
