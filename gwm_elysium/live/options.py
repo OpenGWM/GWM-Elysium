@@ -132,6 +132,12 @@ def parse_args(argv=None):
         "attn-split": "Split attention on Hopper",
     }.items():
         perf.add_argument("--" + name, type=int, default=1, choices=(0, 1), help=help_text)
+    perf.add_argument(
+        "--fp8-qwen",
+        type=int,
+        choices=(0, 1),
+        help="Use FP8 projections in the Qwen3-VL conditioner (default: only on GPUs below 70 GiB)",
+    )
     perf.add_argument("--fused", type=int, choices=(0, 1), help="Use fused operations (live default)")
     perf.add_argument("--compile", default="auto", choices=("auto", "off"))
     perf.add_argument("--weights-cache", default="", help="Optional directory for merged weights")
@@ -199,6 +205,8 @@ def resolve_mode(p, args):
         args.pe = "off"
     if args.require_pe and args.pe in ("off", "fast"):
         p.error("--require-pe needs a model backend for references")
+    if args.fp8_qwen and (args.pe == "shared" or args.offload_vlm):
+        p.error("--fp8-qwen 1 needs a resident conditioner without --pe shared or --offload-vlm")
     if quality:
         if not (args.input and args.output and (args.instruction.strip() or args.compiled_prompt)):
             p.error("Quality mode requires --input, --output and either --instruction or --compiled-prompt")
